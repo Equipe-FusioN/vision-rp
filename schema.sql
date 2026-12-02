@@ -6,6 +6,8 @@ CREATE TABLE IF NOT EXISTS `vrp_accounts` (
   `admin_level` TINYINT UNSIGNED NOT NULL DEFAULT 0,
   `vip_level` TINYINT UNSIGNED NOT NULL DEFAULT 0,
   `is_banned` TINYINT(1) NOT NULL DEFAULT 0,
+  `ban_reason` VARCHAR(128) NOT NULL DEFAULT '',
+  `ban_expires_at` INT UNSIGNED NOT NULL DEFAULT 0,
   `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_username` (`username`)
@@ -24,6 +26,17 @@ CREATE TABLE IF NOT EXISTS `vrp_characters` (
   `vw` INT NOT NULL DEFAULT 0,
   `health` FLOAT NOT NULL DEFAULT 100.0,
   `armour` FLOAT NOT NULL DEFAULT 0.0,
+  `cash` INT NOT NULL DEFAULT 500,
+  `bank` INT NOT NULL DEFAULT 2500,
+  `dirty_money` INT UNSIGNED NOT NULL DEFAULT 0,
+  `hunger` FLOAT NOT NULL DEFAULT 100.0,
+  `thirst` FLOAT NOT NULL DEFAULT 100.0,
+  `stress` FLOAT NOT NULL DEFAULT 0.0,
+  `faction_id` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  `faction_rank` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  `job_id` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  `admin_jail_sec` INT UNSIGNED NOT NULL DEFAULT 0,
+  `jail_time_sec` INT UNSIGNED NOT NULL DEFAULT 0,
   `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_char_name` (`name`),
@@ -48,12 +61,6 @@ CREATE TABLE IF NOT EXISTS `vrp_logs` (
   KEY `idx_category` (`category`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
-ALTER TABLE `vrp_characters`
-  ADD COLUMN `cash` INT NOT NULL DEFAULT 500,
-  ADD COLUMN `bank` INT NOT NULL DEFAULT 2500,
-  ADD COLUMN `hunger` FLOAT NOT NULL DEFAULT 100.0,
-  ADD COLUMN `thirst` FLOAT NOT NULL DEFAULT 100.0,
-  ADD COLUMN `stress` FLOAT NOT NULL DEFAULT 0.0;
 
 CREATE TABLE IF NOT EXISTS `vrp_invoices` (
   `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -78,9 +85,6 @@ CREATE TABLE IF NOT EXISTS `vrp_character_inventory` (
   CONSTRAINT `fk_inv_character` FOREIGN KEY (`character_id`) REFERENCES `vrp_characters` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
-ALTER TABLE `vrp_characters`
-  ADD COLUMN `faction_id` TINYINT UNSIGNED NOT NULL DEFAULT 0,
-  ADD COLUMN `faction_rank` TINYINT UNSIGNED NOT NULL DEFAULT 0;
 
 CREATE TABLE IF NOT EXISTS `vrp_vehicles` (
   `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -90,6 +94,11 @@ CREATE TABLE IF NOT EXISTS `vrp_vehicles` (
   `color1` TINYINT UNSIGNED NOT NULL DEFAULT 1,
   `color2` TINYINT UNSIGNED NOT NULL DEFAULT 1,
   `fuel` FLOAT NOT NULL DEFAULT 100.0,
+  `is_impounded` TINYINT(1) NOT NULL DEFAULT 0,
+  `impound_fine` INT UNSIGNED NOT NULL DEFAULT 0,
+  `paintjob` TINYINT NOT NULL DEFAULT 3,
+  `health` FLOAT NOT NULL DEFAULT 1000.0,
+  `mods` VARCHAR(128) NOT NULL DEFAULT '',
   `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_plate` (`plate`),
@@ -144,8 +153,6 @@ CREATE TABLE IF NOT EXISTS `vrp_phone_messages` (
   KEY `idx_receiver_num` (`receiver_number`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
-ALTER TABLE `vrp_characters`
-  ADD COLUMN `job_id` TINYINT UNSIGNED NOT NULL DEFAULT 0;
 
 CREATE TABLE IF NOT EXISTS `vrp_character_jobs` (
   `character_id` INT UNSIGNED NOT NULL,
@@ -156,13 +163,7 @@ CREATE TABLE IF NOT EXISTS `vrp_character_jobs` (
   CONSTRAINT `fk_job_character` FOREIGN KEY (`character_id`) REFERENCES `vrp_characters` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
-ALTER TABLE `vrp_accounts`
-  ADD COLUMN `ban_reason` VARCHAR(128) DEFAULT '',
-  ADD COLUMN `ban_expires_at` INT UNSIGNED NOT NULL DEFAULT 0;
 
-ALTER TABLE `vrp_characters`
-  ADD COLUMN `admin_jail_sec` INT UNSIGNED NOT NULL DEFAULT 0,
-  ADD COLUMN `jail_time_sec` INT UNSIGNED NOT NULL DEFAULT 0;
 
 CREATE TABLE IF NOT EXISTS `vrp_account_warns` (
   `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -188,9 +189,6 @@ CREATE TABLE IF NOT EXISTS `vrp_criminal_records` (
   CONSTRAINT `fk_record_character` FOREIGN KEY (`character_id`) REFERENCES `vrp_characters` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
-ALTER TABLE `vrp_vehicles`
-  ADD COLUMN `is_impounded` TINYINT(1) NOT NULL DEFAULT 0,
-  ADD COLUMN `impound_fine` INT UNSIGNED NOT NULL DEFAULT 0;
 
 CREATE TABLE IF NOT EXISTS `vrp_character_accessories` (
   `character_id` INT UNSIGNED NOT NULL,
@@ -210,10 +208,6 @@ CREATE TABLE IF NOT EXISTS `vrp_character_accessories` (
   CONSTRAINT `fk_acc_character` FOREIGN KEY (`character_id`) REFERENCES `vrp_characters` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
-ALTER TABLE `vrp_vehicles`
-  ADD COLUMN `paintjob` TINYINT NOT NULL DEFAULT 3,
-  ADD COLUMN `health` FLOAT NOT NULL DEFAULT 1000.0,
-  ADD COLUMN `mods` VARCHAR(128) NOT NULL DEFAULT '';
 
 CREATE TABLE IF NOT EXISTS `vrp_property_storage` (
   `property_id` INT UNSIGNED NOT NULL,
@@ -237,5 +231,3 @@ CREATE TABLE IF NOT EXISTS `vrp_bank_transactions` (
   CONSTRAINT `fk_tx_character` FOREIGN KEY (`character_id`) REFERENCES `vrp_characters` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
-ALTER TABLE `vrp_characters`
-  ADD COLUMN `dirty_money` INT UNSIGNED NOT NULL DEFAULT 0;
