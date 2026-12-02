@@ -4,7 +4,7 @@
 [![YSI](https://shields.io)](https://github.com)
 [![Licença](https://shields.io)](LICENSE)
 
-O **Vision RP (VRP)** é um framework de Roleplay moderno, modular e **100% Headless** para o **SA-MP**, construído sobre a biblioteca **YSI 5.x** e gerenciado via **sampctl**.
+O **Vision RP (VRP)** é um framework de Roleplay moderno, modular e **100% Headless** para o **SA-MP tradicional**, construído sobre a biblioteca **YSI 5.x**.
 
 Inspirado na arquitetura de frameworks modernos, o VRP separa completamente a lógica de negócios, persistência de banco de dados e gerenciamento de estado da camada visual — dando total liberdade para você criar suas próprias interfaces usando TextDraws, Dialogs nativos ou bibliotecas customizadas.
 
@@ -14,11 +14,12 @@ Inspirado na arquitetura de frameworks modernos, o VRP separa completamente a l�
 
 * **Arquitetura 100% Headless:** Zero TextDraws fixas, dialogs forçados ou mensagens poluindo o chat. O VRP entrega funções limpas (`VRP_...`) e callbacks customizadas (`VRP_On...`), deixando todo o visual (UI/UX) por conta do seu gamemode.
 * **Sistemas Modernos de Gameplay:**
-  * **Multi-Personagem:** Limite configurável de personagens por conta, salvamento periódico automático e metadados dinâmicos (chave-valor).
-  * **Inventário por Peso e Slots:** Com suporte a limite de peso, empilhamento e metadados únicos por item (número de série, chaves de veículos, durabilidade).
-  * **Veículos Persistentes e Garagens:** Posse de veículos, chaves físicas no inventário, consumo de combustível, porta-malas/porta-luvas e salvamento de tuning.
-  * **Propriedades e Facções:** Entradas/saídas dinâmicas, trancas, cofres, hierarquia de cargos, salários automáticos e controle de ponto/serviço.
-  * **Economia, Status e Atividades Ilegais:** Transferências bancárias, faturas/multas, simulação de fome/sede/estresse, bancadas de craft, backend de celular (contatos/SMS/chamadas), roubos e desmanche de veículos.
+  * **Multi-Personagem & Metadados:** Limite configurável de personagens por conta, salvamento periódico automático e metadados dinâmicos (chave-valor) por personagem.
+  * **Inventário por Peso e Slots:** Inspirado no OX Inventory, com suporte a limite de peso, empilhamento e metadados únicos por item (número de série, chaves de veículos, durabilidade).
+  * **Veículos Persistentes e Garagens:** Posse de veículos, chaves físicas no inventário, consumo de combustível, porta-malas e salvamento no MySQL.
+  * **Propriedades, Facções e Empregos Civis (Jobs):** Entradas/saídas dinâmicas, trancas, cofres, facções com hierarquia de cargos e salários, além de empregos civis por rotas/etapas com sistema de Nível e XP.
+  * **Sistema Médico (Downed / EMS):** Estado de ferido/desacordado no local da queda com cronômetro de sangramento (`Bleedout`) e reanimação por paramédicos.
+  * **Lojas, Crafting, Celular e Atividades Ilegais:** Catálogos de lojas públicas ou restritas por facção, bancadas de craft com receitas, backend de celular (contatos/SMS/chamadas), roubos com cooldown e desmanche de veículos.
 * **Extensão de VoIP Opcional:** Módulo independente para **SAMPVoice** (`extensions/vrp_sampvoice.inc`) com voz por proximidade e frequências de rádio criptografadas, ativado por uma única `#define`.
 
 ---
@@ -31,6 +32,7 @@ O VRP foi projetado para ser instalado via **[sampctl](https://github.com)**, qu
 * [pawn-lang/YSI-Includes (5.x)](https://github.com)
 * [pBlueG/SA-MP-MySQL (R41-4)](https://github.com)
 * [Y-Less/sscanf (v2.13.2+)](https://github.com)
+* [Sreyas-Sreelal/samp-bcrypt (0.4.1)](https://github.com)
 * *(Opcional)* [CyberMor/sampvoice](https://github.com) — Necessário apenas se `VRP_USE_SAMPVOICE` estiver ativado.
 
 ---
@@ -50,6 +52,7 @@ O VRP foi projetado para ser instalado via **[sampctl](https://github.com)**, qu
    ```bash
    sampctl package ensure
    ```
+5. Importe o arquivo `schema.sql` presente na raiz deste repositório no seu banco de dados MySQL.
 
 ---
 
@@ -69,7 +72,7 @@ pool_size = 2
 
 *(Nota: O plugin MySQL R41+ exige que este arquivo esteja na raiz do servidor, não em `scriptfiles/`. Adicione `*.ini` ao seu `.gitignore` para manter suas credenciais privadas).*
 
-2. No seu arquivo `.pwn` principal, defina o nome do arquivo (caso queira usar um nome diferente do padrão `mysql.ini`) e as configurações opcionais **antes** de incluir `<vrp>`:
+2. No seu arquivo `.pwn` principal, defina o nome do arquivo de conexão e as configurações opcionais **antes** de incluir `<vrp>`:
 
 ```pawn
 // 1. Nome do arquivo de configuração do MySQL na raiz do servidor (Opcional - padrão: "mysql.ini")
@@ -79,6 +82,7 @@ pool_size = 2
 #define VRP_MAX_CHARACTERS      (3)
 #define VRP_DEFAULT_INV_WEIGHT  (30.0)
 #define VRP_DEFAULT_INV_SLOTS   (25)
+#define VRP_BLEEDOUT_TIME_SEC   (300)
 
 // 3. Extensões Opcionais
 // #define VRP_USE_SAMPVOICE    // Descomente para ativar voz por proximidade e rádio (SAMPVoice)
@@ -107,11 +111,12 @@ public VRP_OnCharacterLoaded(playerid, characterId)
 ```text
 vision-rp/
 ├── pawn.json                  # Manifesto do pacote e dependências
+├── schema.sql                 # Estrutura completa das tabelas MySQL
 ├── vrp.inc                    # Ponto de entrada principal (Headless)
 ├── core/                      # Sistemas Fundamentais (Obrigatórios)
-│   ├── database.inc           # Conexão MySQL assíncrona
-│   ├── logs.inc               # Logs internos e Webhooks para Discord
-│   ├── account.inc            # Autenticação, hash de senha, banimentos e staff
+│   ├── database.inc           # Conexão MySQL via mysql_connect_file()
+│   ├── logs.inc               # Logs internos no banco e Webhooks para Discord
+│   ├── account.inc            # Autenticação com BCrypt, banimentos e staff (y_groups)
 │   ├── character.inc          # Multi-personagem e timers de auto-save
 │   ├── metadata.inc           # Metadados dinâmicos (Chave-Valor) do personagem
 │   ├── economy.inc            # Carteira, conta bancária, transferências e faturas
@@ -122,11 +127,14 @@ vision-rp/
 │   ├── vehicles.inc           # Veículos persistentes, garagens, chaves, combustível e porta-malas
 │   ├── properties.inc         # Casas, empresas, trancas e cofres
 │   ├── factions.inc           # Organizações, cargos, serviço e salários
+│   ├── jobs.inc               # Empregos civis por etapas/rotas com progressão de Nível e XP
+│   ├── medical.inc            # Estado de ferido/desacordado (Downed), sangramento e reanimação
+│   ├── shops.inc              # Lojas públicas ou restritas por facção
 │   ├── crafting.inc           # Receitas e validação de materiais
 │   ├── phone.inc              # Backend de contatos, SMS e histórico de chamadas
 │   └── crime.inc              # Cooldowns de roubos, alertas policiais e desmanche
 └── extensions/                # Extensões Opcionais
-    └── vrp_sampvoice.inc      # Voz por proximidade e canais de rádio (SAMPVoice)
+    └── vrp_voice.inc      # Voz por proximidade e canais de rádio (SAMPVoice)
 ```
 
 ---
@@ -138,7 +146,7 @@ Contribuições, relatos de bugs e sugestões de melhorias são muito bem-vindos
 2. Crie uma branch para sua funcionalidade (`git checkout -b feature/NovaFuncionalidade`).
 3. Faça o commit das suas alterações (`git commit -m 'Adiciona NovaFuncionalidade'`).
 4. Envie para a branch (`git push origin feature/NovaFuncionalidade`).
-5. Abra um Pull Request.
+5. Open a Pull Request.
 
 ---
 
