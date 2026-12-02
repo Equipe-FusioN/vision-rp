@@ -55,6 +55,9 @@ stock VRP_GetPlayerNearestInteract(playerid)
 	new vw = GetPlayerVirtualWorld(playerid);
 	new interior = GetPlayerInterior(playerid);
 
+	new nearestPoint = -1;
+	new Float:nearestDistance = 999999.0;
+
 	foreach (new i : VRP_InteractIter)
 	{
 		if (InteractPoints[i][intVW] != -1 && InteractPoints[i][intVW] != vw) continue;
@@ -62,15 +65,21 @@ stock VRP_GetPlayerNearestInteract(playerid)
 
 		if (IsPlayerInRangeOfPoint(playerid, InteractPoints[i][intRange], InteractPoints[i][intX], InteractPoints[i][intY], InteractPoints[i][intZ]))
 		{
-			return i;
+			new Float:distance = GetPlayerDistanceFromPoint(playerid,
+				InteractPoints[i][intX], InteractPoints[i][intY], InteractPoints[i][intZ]);
+			if (distance < nearestDistance)
+			{
+				nearestDistance = distance;
+				nearestPoint = i;
+			}
 		}
 	}
-	return -1;
+	return nearestPoint;
 }
 
 hook OnPlayerKeyStateChange(playerid, newkeys, oldkeys)
 {
-	// Tecla F (KEY_SECONDARY_ATTACK) pressionada a pé
+	// Tecla F (KEY_SECONDARY_ATTACK) pressionada a pÃ©
 	if ((newkeys & KEY_SECONDARY_ATTACK) && !(oldkeys & KEY_SECONDARY_ATTACK) && GetPlayerState(playerid) == PLAYER_STATE_ONFOOT)
 	{
 		if (!VRP_IsCharacterLoaded(playerid)) return 1;
