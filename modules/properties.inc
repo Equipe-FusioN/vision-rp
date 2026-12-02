@@ -133,7 +133,7 @@ stock bool:VRP_EnterProperty(playerid, propId)
 
 stock bool:VRP_ExitProperty(playerid, propId)
 {
-	if (!Iter_Contains(VRP_Properties, propId) || PropertyData[propId][propLocked]) return false;
+	if (!VRP_IsCharacterLoaded(playerid) || !Iter_Contains(VRP_Properties, propId) || PropertyData[propId][propLocked]) return false;
 
 	SetPlayerInterior(playerid, 0);
 	SetPlayerVirtualWorld(playerid, 0);
@@ -245,7 +245,7 @@ stock bool:VRP_TakeItemFromPropertyStorage(playerid, propId, slot, amount = 1)
 	if (!VRP_IsCharacterLoaded(playerid) || !Iter_Contains(VRP_Properties, propId)) return false;
 	if (PropertyData[propId][propOwnerCharID] != VRP_GetCharacterID(playerid)) return false;
 	if (slot < 0 || slot >= VRP_PROPERTY_STORAGE_SLOTS || !PropertyStorage[propId][slot][pSlotUsed]) return false;
-	if (PropertyStorage[propId][slot][pSlotAmount] < amount) return false;
+	if (amount <= 0 || PropertyStorage[propId][slot][pSlotAmount] < amount) return false;
 
 	if (!VRP_GiveItem(playerid, PropertyStorage[propId][slot][pSlotItemName], amount, PropertyStorage[propId][slot][pSlotMetadata]))
 	{
