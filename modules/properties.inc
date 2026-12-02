@@ -69,7 +69,7 @@ public VRP_Internal_OnPropsLoaded()
 
 		Iter_Add(VRP_Properties, i);
 
-		// Carrega os itens do baú da propriedade
+		// Carrega os itens do baÃº da propriedade
 		new query[160];
 		mysql_format(VRP_GetDatabase(), query, sizeof(query),
 			"SELECT `slot`, `item_name`, `amount`, `metadata` FROM `vrp_property_storage` WHERE `property_id` = %d",
@@ -123,7 +123,7 @@ stock VRP_GetPlayerNearestProperty(playerid, Float:range = 2.0, &bool:isExit = f
 
 stock bool:VRP_EnterProperty(playerid, propId)
 {
-	if (!Iter_Contains(VRP_Properties, propId) || PropertyData[propId][propLocked]) return false;
+	if (!VRP_IsCharacterLoaded(playerid) || !Iter_Contains(VRP_Properties, propId) || PropertyData[propId][propLocked]) return false;
 
 	SetPlayerInterior(playerid, PropertyData[propId][propInterior]);
 	SetPlayerVirtualWorld(playerid, PropertyData[propId][propVW]);
@@ -143,7 +143,7 @@ stock bool:VRP_ExitProperty(playerid, propId)
 
 stock bool:VRP_BuyProperty(playerid, propId)
 {
-	if (!Iter_Contains(VRP_Properties, propId) || PropertyData[propId][propOwnerCharID] != 0) return false;
+	if (!VRP_IsCharacterLoaded(playerid) || !Iter_Contains(VRP_Properties, propId) || PropertyData[propId][propOwnerCharID] != 0) return false;
 	if (!VRP_TakeBank(playerid, PropertyData[propId][propPrice], "Property Purchase")) return false;
 
 	PropertyData[propId][propOwnerCharID] = VRP_GetCharacterID(playerid);
@@ -161,7 +161,7 @@ stock bool:VRP_BuyProperty(playerid, propId)
 
 stock bool:VRP_TogglePropertyLock(playerid, propId)
 {
-	if (!Iter_Contains(VRP_Properties, propId)) return false;
+	if (!VRP_IsCharacterLoaded(playerid) || !Iter_Contains(VRP_Properties, propId)) return false;
 	if (PropertyData[propId][propOwnerCharID] != VRP_GetCharacterID(playerid)) return false;
 
 	PropertyData[propId][propLocked] = !PropertyData[propId][propLocked];
@@ -178,7 +178,8 @@ stock VRP_GetPropertySafeCash(propId)
 
 stock bool:VRP_DepositPropertySafe(playerid, propId, amount)
 {
-	if (!Iter_Contains(VRP_Properties, propId) || amount <= 0) return false;
+	if (!VRP_IsCharacterLoaded(playerid) || !Iter_Contains(VRP_Properties, propId) || amount <= 0) return false;
+	if (PropertyData[propId][propOwnerCharID] != VRP_GetCharacterID(playerid)) return false;
 	if (!VRP_TakeCash(playerid, amount, "Property Safe Deposit")) return false;
 
 	PropertyData[propId][propSafeCash] += amount;
@@ -194,7 +195,7 @@ stock bool:VRP_DepositPropertySafe(playerid, propId, amount)
 
 stock bool:VRP_WithdrawPropertySafe(playerid, propId, amount)
 {
-	if (!Iter_Contains(VRP_Properties, propId) || amount <= 0) return false;
+	if (!VRP_IsCharacterLoaded(playerid) || !Iter_Contains(VRP_Properties, propId) || amount <= 0) return false;
 	if (PropertyData[propId][propOwnerCharID] != VRP_GetCharacterID(playerid)) return false;
 	if (PropertyData[propId][propSafeCash] < amount) return false;
 
@@ -210,10 +211,11 @@ stock bool:VRP_WithdrawPropertySafe(playerid, propId, amount)
 	return true;
 }
 
-// Baú de Itens da Propriedade
-stock bool:VRP_PutItemInPropertyStorage(propId, const itemName[], amount = 1, const metadata[] = "")
+// BaÃº de Itens da Propriedade
+stock bool:VRP_PutItemInPropertyStorage(playerid, propId, const itemName[], amount = 1, const metadata[] = "")
 {
-	if (!Iter_Contains(VRP_Properties, propId) || amount <= 0) return false;
+	if (!VRP_IsCharacterLoaded(playerid) || !Iter_Contains(VRP_Properties, propId) || amount <= 0) return false;
+	if (PropertyData[propId][propOwnerCharID] != VRP_GetCharacterID(playerid)) return false;
 
 	for (new i = 0; i < VRP_PROPERTY_STORAGE_SLOTS; i++)
 	{
@@ -240,13 +242,14 @@ stock bool:VRP_PutItemInPropertyStorage(propId, const itemName[], amount = 1, co
 
 stock bool:VRP_TakeItemFromPropertyStorage(playerid, propId, slot, amount = 1)
 {
-	if (!Iter_Contains(VRP_Properties, propId)) return false;
+	if (!VRP_IsCharacterLoaded(playerid) || !Iter_Contains(VRP_Properties, propId)) return false;
+	if (PropertyData[propId][propOwnerCharID] != VRP_GetCharacterID(playerid)) return false;
 	if (slot < 0 || slot >= VRP_PROPERTY_STORAGE_SLOTS || !PropertyStorage[propId][slot][pSlotUsed]) return false;
 	if (PropertyStorage[propId][slot][pSlotAmount] < amount) return false;
 
 	if (!VRP_GiveItem(playerid, PropertyStorage[propId][slot][pSlotItemName], amount, PropertyStorage[propId][slot][pSlotMetadata]))
 	{
-		return false; // Inventário do jogador cheio
+		return false; // InventÃ¡rio do jogador cheio
 	}
 
 	PropertyStorage[propId][slot][pSlotAmount] -= amount;
