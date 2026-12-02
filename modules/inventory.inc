@@ -28,7 +28,7 @@ static PlayerInventory[MAX_PLAYERS][VRP_DEFAULT_INV_SLOTS][E_VRP_INV_SLOT];
 forward VRP_OnItemUsed(playerid, slot, const itemName[], const metadata[]);
 forward VRP_OnInventoryUpdated(playerid);
 
-// Registrar definiÁ„o de item (chamado pelo gamemode no OnGameModeInit)
+// Registrar defini√ß√£o de item (chamado pelo gamemode no OnGameModeInit)
 stock VRP_RegisterItem(const itemName[], Float:weight = 0.1, bool:stackable = true)
 {
 	for (new i = 0; i < VRP_MAX_REGISTERED_ITEMS; i++)
@@ -59,6 +59,7 @@ stock VRP_GetItemIdByName(const itemName[])
 
 stock Float:VRP_GetPlayerInventoryWeight(playerid)
 {
+	if (!VRP_IsCharacterLoaded(playerid)) return 0.0;
 	new Float:total = 0.0;
 	for (new i = 0; i < VRP_DEFAULT_INV_SLOTS; i++)
 	{
@@ -81,10 +82,10 @@ stock bool:VRP_GiveItem(playerid, const itemName[], amount = 1, const metadata[]
 	new Float:addedWeight = RegisteredItems[itemId][defWeight] * float(amount);
 	if ((VRP_GetPlayerInventoryWeight(playerid) + addedWeight) > VRP_DEFAULT_INV_WEIGHT)
 	{
-		return false; // Excede o peso m·ximo
+		return false; // Excede o peso m√°ximo
 	}
 
-	// Se for empilh·vel e n„o tiver metadado ˙nico, tenta somar em um slot existente
+	// Se for empilh√°vel e n√£o tiver metadado √∫nico, tenta somar em um slot existente
 	if (RegisteredItems[itemId][defStackable] && metadata[0] == '\0')
 	{
 		for (new i = 0; i < VRP_DEFAULT_INV_SLOTS; i++)
@@ -119,6 +120,7 @@ stock bool:VRP_GiveItem(playerid, const itemName[], amount = 1, const metadata[]
 
 stock bool:VRP_RemoveItemFromSlot(playerid, slot, amount = 1)
 {
+	if (!VRP_IsCharacterLoaded(playerid)) return false;
 	if (slot < 0 || slot >= VRP_DEFAULT_INV_SLOTS || !PlayerInventory[playerid][slot][slotUsed]) return false;
 	if (PlayerInventory[playerid][slot][slotAmount] < amount) return false;
 
@@ -139,6 +141,7 @@ stock bool:VRP_RemoveItemFromSlot(playerid, slot, amount = 1)
 
 stock bool:VRP_HasItem(playerid, const itemName[], minAmount = 1)
 {
+	if (!VRP_IsCharacterLoaded(playerid) || minAmount <= 0) return false;
 	new itemId = VRP_GetItemIdByName(itemName);
 	if (itemId == -1) return false;
 
@@ -156,6 +159,7 @@ stock bool:VRP_HasItem(playerid, const itemName[], minAmount = 1)
 
 stock bool:VRP_UseInventorySlot(playerid, slot)
 {
+	if (!VRP_IsCharacterLoaded(playerid)) return false;
 	if (slot < 0 || slot >= VRP_DEFAULT_INV_SLOTS || !PlayerInventory[playerid][slot][slotUsed]) return false;
 
 	new itemId = PlayerInventory[playerid][slot][slotItemId];
@@ -163,9 +167,10 @@ stock bool:VRP_UseInventorySlot(playerid, slot)
 	return true;
 }
 
-// Getter para o Gamemode desenhar a UI do invent·rio
+// Getter para o Gamemode desenhar a UI do invent√°rio
 stock bool:VRP_GetInventorySlotData(playerid, slot, itemName[], len = sizeof(itemName), &amount = 0, metadata[] = "", metaLen = 128)
 {
+	if (!VRP_IsCharacterLoaded(playerid)) return false;
 	if (slot < 0 || slot >= VRP_DEFAULT_INV_SLOTS || !PlayerInventory[playerid][slot][slotUsed]) return false;
 
 	new itemId = PlayerInventory[playerid][slot][slotItemId];
@@ -204,14 +209,14 @@ hook VRP_OnCharacterLoaded(playerid, characterId)
 		"SELECT `slot`, `item_name`, `amount`, `metadata` FROM `vrp_character_inventory` WHERE `character_id` = %d",
 		characterId
 	);
-	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnInvLoaded", "d", playerid);
+	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnInvLoaded", "dd", playerid, VRP_GetPlayerSessionToken(playerid));
 	return 1;
 }
 
-forward VRP_Internal_OnInvLoaded(playerid);
-public VRP_Internal_OnInvLoaded(playerid)
+forward VRP_Internal_OnInvLoaded(playerid, sessionToken);
+public VRP_Internal_OnInvLoaded(playerid, sessionToken)
 {
-	if (!IsPlayerConnected(playerid)) return 0;
+	if (!VRP_IsPlayerSessionValid(playerid, sessionToken) || !VRP_IsCharacterLoaded(playerid)) return 0;
 
 	new rows = cache_num_rows();
 	for (new i = 0; i < rows; i++)
