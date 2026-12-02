@@ -46,15 +46,15 @@ O VRP foi projetado para ser instalado via **[sampctl](https://github.com/Southc
 1. Certifique-se de ter o **sampctl** instalado na sua máquina.
 2. Na raiz do repositório do seu servidor, inicialize um arquivo `pawn.json` (caso ainda não tenha):
    ```bash
-   sampctl package init
+   sampctl init
    ```
 3. Instale o **Vision RP** como dependência:
    ```bash
-   sampctl package install Equipe-FusioN/vision-rp
+   sampctl install Equipe-FusioN/vision-rp
    ```
 4. Garanta que todos os pacotes foram baixados:
    ```bash
-   sampctl package ensure
+   sampctl ensure
    ```
 5. Importe o arquivo `schema.sql` presente na raiz deste repositório no seu banco de dados MySQL.
 
