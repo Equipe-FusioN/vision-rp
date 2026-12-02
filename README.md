@@ -17,7 +17,6 @@ Inspirado na arquitetura de frameworks modernos, o VRP separa completamente a l�
 * **Arquitetura 100% Headless:** Zero TextDraws fixas ou dialogs forçados. O VRP entrega funções limpas em inglês (`VRP_...`) e callbacks customizadas (`VRP_On...`), deixando todo o visual (UI/UX) por conta do seu gamemode.
 * **Modularidade com YSI:** Desenvolvido utilizando `y_hooks`, `y_inline`, `y_iterate`, `y_timers`, `y_commands`, `y_groups` e `y_va` para um código desacoplado, limpo e de alta performance.
 * **Sistemas Modernos de Gameplay:**
-  * **Conta e personagem 1:1:** Cada conta possui no máximo um personagem; o nome do personagem é o username único da conta. Inclui salvamento periódico automático e metadados dinâmicos (chave-valor) por personagem.
   * **Mensagens & Notificações Headless:** Sistema de notificações estilo Toast (`VRP_Notify`) interceptável por TextDraws (com fallback automático no chat), mensagens por proximidade para RP (`/me`, `/do`, fala local) e canais de grupos/organizações/staff.
   * **Administração & Moderação:** Modo Admin (`AdminDuty`), banimentos temporários ou permanentes, advertências (`Warns`), prisão administrativa (`Admin Jail`) e sistema de reports/chamados.
   * **Inventário por Peso e Slots + Drop:** Limite de peso, empilhamento, metadados únicos por item e suporte a itens jogados no chão.
