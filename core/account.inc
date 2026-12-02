@@ -172,6 +172,7 @@ stock VRP_LoginAccount(playerid, const username[], const password[])
 		|| AccountData[playerid][accLogged]) return 0;
 	if (strlen(username) < 1 || strlen(username) >= MAX_PLAYER_NAME || strlen(password) < 1) return 0;
 
+	AccountData[playerid][accPending] = true;
 	new query[320];
 	mysql_format(VRP_GetDatabase(), query, sizeof(query),
 		"SELECT id, password_hash, admin_level, vip_level, is_banned, ban_expires_at "
@@ -187,10 +188,11 @@ stock VRP_LoginAccount(playerid, const username[], const password[])
 forward VRP_Internal_OnAccountFetch(playerid, const username[], const password[], sessionToken);
 public VRP_Internal_OnAccountFetch(playerid, const username[], const password[], sessionToken)
 {
-	if (!VRP_IsPlayerSessionValid(playerid, sessionToken)) return 0;
+	if (!VRP_IsPlayerSessionValid(playerid, sessionToken) || !AccountData[playerid][accPending]) return 0;
 
 	if (cache_num_rows() == 0)
 	{
+		AccountData[playerid][accPending] = false;
 		CallLocalFunction("VRP_OnAccountLoginFailed", "dd", playerid, 3);
 		return 1;
 	}
@@ -202,6 +204,7 @@ public VRP_Internal_OnAccountFetch(playerid, const username[], const password[],
 
 	if (isBanned && (banExpiresAt == 0 || banExpiresAt > gettime()))
 	{
+		AccountData[playerid][accPending] = false;
 		CallLocalFunction("VRP_OnAccountLoginFailed", "dd", playerid, 2);
 		return 1;
 	}
