@@ -20,6 +20,7 @@
 #include <YSI_Data\y_iterate>
 #include <YSI_Visual\y_commands>
 #include <YSI_Players\y_groups>
+#include <YSI_Coding\y_va>
 
 // Configurações Padrão (Sobrescritas pelo gamemode antes do #include <vrp>)
 #if !defined VRP_MYSQL_FILE
@@ -118,31 +119,49 @@
 	#define VRP_MAX_SHOP_ITEMS          (32)
 #endif
 
-// Fundação (Core)
+#if !defined VRP_MAX_REPORTS
+	#define VRP_MAX_REPORTS             (64)
+#endif
+
+#if !defined VRP_MAX_GARAGES
+	#define VRP_MAX_GARAGES             (64)
+#endif
+
+#if !defined VRP_MAX_GROUND_DROPS
+	#define VRP_MAX_GROUND_DROPS        (256)
+#endif
+
+#if !defined VRP_MAX_ATTACHED_ACCESSORIES
+	#define VRP_MAX_ATTACHED_ACCESSORIES (10) // Limite nativo de slots de AttachedObject do SA-MP (0 a 9)
+#endif
+
+// Fundação
 #include "core/database.inc"
 #include "core/logs.inc"
 #include "core/account.inc"
 #include "core/character.inc"
 #include "core/metadata.inc"
-
-// Interação, Economia, Lojas e Inventário
+#include "core/admin.inc"
 #include "core/economy.inc"
 #include "core/status.inc"
 #include "core/interact.inc"
+#include "core/messages.inc"
+
+// Gameplay
 #include "modules/inventory.inc"
 #include "modules/shops.inc"
-
-// Veículos, Propriedades, Jobs e Facções
 #include "modules/vehicles.inc"
 #include "modules/properties.inc"
 #include "modules/jobs.inc"
 #include "modules/factions.inc"
-
-// Morte, Crafting, Celular e Atividades Ilegais
 #include "modules/crafting.inc"
 #include "modules/phone.inc"
 #include "modules/crime.inc"
 #include "modules/medical.inc"
+#include "modules/police.inc"
+#include "modules/garages.inc"
+#include "modules/drops.inc"
+#include "modules/appearance.inc"
 
 // Extensão Opcional: Voice
 #if defined VRP_USE_SAMPVOICE

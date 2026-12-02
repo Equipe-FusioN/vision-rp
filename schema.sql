@@ -155,3 +155,57 @@ CREATE TABLE IF NOT EXISTS `vrp_character_jobs` (
   PRIMARY KEY (`character_id`, `job_name`),
   CONSTRAINT `fk_job_character` FOREIGN KEY (`character_id`) REFERENCES `vrp_characters` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+ALTER TABLE `vrp_accounts`
+  ADD COLUMN `ban_reason` VARCHAR(128) DEFAULT '',
+  ADD COLUMN `ban_expires_at` INT UNSIGNED NOT NULL DEFAULT 0;
+
+ALTER TABLE `vrp_characters`
+  ADD COLUMN `admin_jail_sec` INT UNSIGNED NOT NULL DEFAULT 0,
+  ADD COLUMN `jail_time_sec` INT UNSIGNED NOT NULL DEFAULT 0;
+
+CREATE TABLE IF NOT EXISTS `vrp_account_warns` (
+  `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `account_id` INT UNSIGNED NOT NULL,
+  `admin_account_id` INT UNSIGNED NOT NULL,
+  `reason` VARCHAR(128) NOT NULL,
+  `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_warn_account` (`account_id`),
+  CONSTRAINT `fk_warn_account` FOREIGN KEY (`account_id`) REFERENCES `vrp_accounts` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS `vrp_criminal_records` (
+  `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `character_id` INT UNSIGNED NOT NULL,
+  `officer_char_id` INT UNSIGNED NOT NULL,
+  `offense` VARCHAR(128) NOT NULL,
+  `fine_amount` INT UNSIGNED NOT NULL DEFAULT 0,
+  `jail_seconds` INT UNSIGNED NOT NULL DEFAULT 0,
+  `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_record_char` (`character_id`),
+  CONSTRAINT `fk_record_character` FOREIGN KEY (`character_id`) REFERENCES `vrp_characters` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+ALTER TABLE `vrp_vehicles`
+  ADD COLUMN `is_impounded` TINYINT(1) NOT NULL DEFAULT 0,
+  ADD COLUMN `impound_fine` INT UNSIGNED NOT NULL DEFAULT 0;
+
+CREATE TABLE IF NOT EXISTS `vrp_character_accessories` (
+  `character_id` INT UNSIGNED NOT NULL,
+  `slot` TINYINT UNSIGNED NOT NULL,
+  `model_id` INT NOT NULL,
+  `bone_id` TINYINT UNSIGNED NOT NULL,
+  `offset_x` FLOAT NOT NULL DEFAULT 0.0,
+  `offset_y` FLOAT NOT NULL DEFAULT 0.0,
+  `offset_z` FLOAT NOT NULL DEFAULT 0.0,
+  `rot_x` FLOAT NOT NULL DEFAULT 0.0,
+  `rot_y` FLOAT NOT NULL DEFAULT 0.0,
+  `rot_z` FLOAT NOT NULL DEFAULT 0.0,
+  `scale_x` FLOAT NOT NULL DEFAULT 1.0,
+  `scale_y` FLOAT NOT NULL DEFAULT 1.0,
+  `scale_z` FLOAT NOT NULL DEFAULT 1.0,
+  PRIMARY KEY (`character_id`, `slot`),
+  CONSTRAINT `fk_acc_character` FOREIGN KEY (`character_id`) REFERENCES `vrp_characters` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

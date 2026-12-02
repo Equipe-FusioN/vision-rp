@@ -1,0 +1,147 @@
+#if defined _vrp_garages_included
+	#endinput
+#endif
+#define _vrp_garages_included
+
+enum E_VRP_GARAGE_DEF
+{
+	bool:garExists,
+	garName[32],
+	garType, // 0 = Pública, 1 = Pátio (Impound), 2 = Facção
+	garFactionId,
+	Float:garX,
+	Float:garY,
+	Float:garZ,
+	Float:garSpawnX,
+	Float:garSpawnY,
+	Float:garSpawnZ,
+	Float:garSpawnA
+};
+
+static RegisteredGarages[VRP_MAX_GARAGES][E_VRP_GARAGE_DEF];
+
+// Callbacks Headless
+forward VRP_OnGarageVehiclesFetched(playerid, garageId, count);
+forward VRP_OnVehicleImpounded(vehDbId, officerCharId, fineAmount, const reason[]);
+forward VRP_OnVehReleasedFromImpound(playerid, vehDbId, finePaid);
+
+stock VRP_RegisterGarage(const name[], type, Float:x, Float:y, Float:z, Float:spawnX, Float:spawnY, Float:spawnZ, Float:spawnA, factionId = 0)
+{
+	for (new i = 0; i < VRP_MAX_GARAGES; i++)
+	{
+		if (!RegisteredGarages[i][garExists])
+		{
+			RegisteredGarages[i][garExists] = true;
+			format(RegisteredGarages[i][garName], 32, "%s", name);
+			RegisteredGarages[i][garType] = type;
+			RegisteredGarages[i][garFactionId] = factionId;
+			RegisteredGarages[i][garX] = x;
+			RegisteredGarages[i][garY] = y;
+			RegisteredGarages[i][garZ] = z;
+			RegisteredGarages[i][garSpawnX] = spawnX;
+			RegisteredGarages[i][garSpawnY] = spawnY;
+			RegisteredGarages[i][garSpawnZ] = spawnZ;
+			RegisteredGarages[i][garSpawnA] = spawnA;
+			return i;
+		}
+	}
+	return -1;
+}
+
+stock VRP_GetPlayerNearestGarage(playerid, Float:range = 3.0)
+{
+	for (new i = 0; i < VRP_MAX_GARAGES; i++)
+	{
+		if (RegisteredGarages[i][garExists] && IsPlayerInRangeOfPoint(playerid, range, RegisteredGarages[i][garX], RegisteredGarages[i][garY], RegisteredGarages[i][garZ]))
+		{
+			return i;
+		}
+	}
+	return -1;
+}
+
+stock bool:VRP_GetGarageSpawnPos(garageId, &Float:x, &Float:y, &Float:z, &Float:a)
+{
+	if (garageId < 0 || garageId >= VRP_MAX_GARAGES || !RegisteredGarages[garageId][garExists]) return false;
+	x = RegisteredGarages[garageId][garSpawnX];
+	y = RegisteredGarages[garageId][garSpawnY];
+	z = RegisteredGarages[garageId][garSpawnZ];
+	a = RegisteredGarages[garageId][garSpawnA];
+	return true;
+}
+
+// Listar veículos do personagem disponíveis naquela garagem (0 = normais, 1 = apreendidos)
+stock bool:VRP_FetchPlayerGarageVehicles(playerid, garageId)
+{
+	if (!VRP_IsCharacterLoaded(playerid)) return false;
+	if (garageId < 0 || garageId >= VRP_MAX_GARAGES || !RegisteredGarages[garageId][garExists]) return false;
+
+	if (RegisteredGarages[garageId][garType] == 2 && RegisteredGarages[garageId][garFactionId] != VRP_GetPlayerFaction(playerid))
+	{
+		return false;
+	}
+
+	new isImpounded = (RegisteredGarages[garageId][garType] == 1) ? 1 : 0;
+
+	new query[256];
+	mysql_format(VRP_GetDatabase(), query, sizeof(query),
+		"SELECT `id`, `model`, `plate`, `fuel`, `impound_fine` FROM `vrp_vehicles` WHERE `owner_char_id` = %d AND `is_impounded` = %d",
+		VRP_GetCharacterID(playerid), isImpounded
+	);
+	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnGarageFetch", "dd", playerid, garageId);
+	return true;
+}
+
+forward VRP_Internal_OnGarageFetch(playerid, garageId);
+public VRP_Internal_OnGarageFetch(playerid, garageId)
+{
+	if (!IsPlayerConnected(playerid)) return 0;
+	CallLocalFunction("VRP_OnGarageVehiclesFetched", "ddd", playerid, garageId, cache_num_rows());
+	return 1;
+}
+
+// Helper para ler os resultados dentro de VRP_OnGarageVehiclesFetched
+stock bool:VRP_GetFetchedGarageVehicle(rowIndex, &vehDbId, &model = 0, plate[] = "", plateLen = 12, &Float:fuel = 0.0, &impoundFine = 0)
+{
+	if (rowIndex < 0 || rowIndex >= cache_num_rows()) return false;
+	cache_get_value_name_int(rowIndex, "id", vehDbId);
+	cache_get_value_name_int(rowIndex, "model", model);
+	cache_get_value_name(rowIndex, "plate", plate, plateLen);
+	cache_get_value_name_float(rowIndex, "fuel", fuel);
+	cache_get_value_name_int(rowIndex, "impound_fine", impoundFine);
+	return true;
+}
+
+// Apreender veículo e mandar para o Pátio (Impound)
+stock VRP_ImpoundVehicle(vehDbId, officerCharId, fineAmount, const reason[] = "Traffic Violation")
+{
+	new query[256];
+	mysql_format(VRP_GetDatabase(), query, sizeof(query),
+		"UPDATE `vrp_vehicles` SET `is_impounded` = 1, `impound_fine` = %d WHERE `id` = %d",
+		fineAmount, vehDbId
+	);
+	mysql_tquery(VRP_GetDatabase(), query);
+
+	CallLocalFunction("VRP_OnVehicleImpounded", "ddds", vehDbId, officerCharId, fineAmount, reason);
+	return 1;
+}
+
+// Liberar veículo do Pátio pagando a multa
+stock bool:VRP_ReleaseImpoundedVehicle(playerid, vehDbId, fineAmount)
+{
+	if (!VRP_IsCharacterLoaded(playerid)) return false;
+	if (fineAmount > 0 && !VRP_TakeBank(playerid, fineAmount, "Vehicle Impound Release"))
+	{
+		return false;
+	}
+
+	new query[160];
+	mysql_format(VRP_GetDatabase(), query, sizeof(query),
+		"UPDATE `vrp_vehicles` SET `is_impounded` = 0, `impound_fine` = 0 WHERE `id` = %d AND `owner_char_id` = %d",
+		vehDbId, VRP_GetCharacterID(playerid)
+	);
+	mysql_tquery(VRP_GetDatabase(), query);
+
+	CallLocalFunction("VRP_OnVehReleasedFromImpound", "ddd", playerid, vehDbId, fineAmount);
+	return true;
+}

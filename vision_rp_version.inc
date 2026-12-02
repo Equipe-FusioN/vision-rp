@@ -3,5 +3,5 @@
 // To update the version number for a new release, run "sampctl release"
 
 #define VISION_RP_VERSION_MAJOR (1)
-#define VISION_RP_VERSION_MINOR (1)
-#define VISION_RP_VERSION_PATCH (1)
+#define VISION_RP_VERSION_MINOR (2)
+#define VISION_RP_VERSION_PATCH (0)

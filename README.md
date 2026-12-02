@@ -12,15 +12,18 @@ Inspirado na arquitetura de frameworks modernos, o VRP separa completamente a l�
 
 ## Principais Recursos
 
-* **Arquitetura 100% Headless:** Zero TextDraws fixas, dialogs forçados ou mensagens poluindo o chat. O VRP entrega funções limpas (`VRP_...`) e callbacks customizadas (`VRP_On...`), deixando todo o visual (UI/UX) por conta do seu gamemode.
+* **Arquitetura 100% Headless:** Zero TextDraws fixas ou dialogs forçados. O VRP entrega funções limpas em inglês (`VRP_...`) e callbacks customizadas (`VRP_On...`), deixando todo o visual (UI/UX) por conta do seu gamemode.
+* **Modularidade com YSI:** Desenvolvido utilizando `y_hooks`, `y_inline`, `y_iterate`, `y_timers`, `y_commands`, `y_groups` e `y_va` para um código desacoplado, limpo e de alta performance.
 * **Sistemas Modernos de Gameplay:**
   * **Multi-Personagem & Metadados:** Limite configurável de personagens por conta, salvamento periódico automático e metadados dinâmicos (chave-valor) por personagem.
-  * **Inventário por Peso e Slots:** Inspirado no OX Inventory, com suporte a limite de peso, empilhamento e metadados únicos por item (número de série, chaves de veículos, durabilidade).
-  * **Veículos Persistentes e Garagens:** Posse de veículos, chaves físicas no inventário, consumo de combustível, porta-malas e salvamento no MySQL.
-  * **Propriedades, Facções e Empregos Civis (Jobs):** Entradas/saídas dinâmicas, trancas, cofres, facções com hierarquia de cargos e salários, além de empregos civis por rotas/etapas com sistema de Nível e XP.
-  * **Sistema Médico (Downed / EMS):** Estado de ferido/desacordado no local da queda com cronômetro de sangramento (`Bleedout`) e reanimação por paramédicos.
-  * **Lojas, Crafting, Celular e Atividades Ilegais:** Catálogos de lojas públicas ou restritas por facção, bancadas de craft com receitas, backend de celular (contatos/SMS/chamadas), roubos com cooldown e desmanche de veículos.
-* **Extensão de VoIP Opcional:** Módulo independente para **SAMPVoice** (`extensions/vrp_sampvoice.inc`) com voz por proximidade e frequências de rádio criptografadas, ativado por uma única `#define`.
+  * **Mensagens & Notificações Headless:** Sistema de notificações estilo Toast (`VRP_Notify`) interceptável por TextDraws (com fallback automático no chat), mensagens por proximidade para RP (`/me`, `/do`, fala local) e canais de grupos/organizações/staff.
+  * **Administração & Moderação:** Modo Admin (`AdminDuty`), banimentos temporários ou permanentes, advertências (`Warns`), prisão administrativa (`Admin Jail`) e sistema de reports/chamados.
+  * **Inventário por Peso e Slots + Drop:** Limite de peso, empilhamento, metadados únicos por item e suporte a itens jogados no chão.
+  * **Veículos, Garagens & Pátio:** Veículos persistentes no MySQL, chaves físicas no inventário, consumo de combustível, porta-malas, garagens públicas/privadas/organização e apreensão de veículos.
+  * **Organizações, Empregos & Polícia:** Organizações com hierarquia de cargos e salários, empregos civis por rotas/etapas com progressão de Nível/XP, além de mecânicas policiais (algemas, escolta, prisão com timer persistente e ficha criminal/MDT).
+  * **Sistema Médico:** Estado de ferido/desacordado no local da queda com cronômetro de sangramento (`Bleedout`) e reanimação por paramédicos.
+  * **Propriedades, Lojas, Crafting, Aparência, Celular & Crime:** Casas/empresas com trancas e cofres, lojas públicas ou restritas por facção, bancadas de craft, skin e acessórios anexados persistentes, backend de celular (contatos/SMS/chamadas), roubos com cooldown e desmanche de veículos.
+* **Extensão de VoIP Opcional:** Módulo independente para **SAMPVoice** (`extensions/vrp_voice.inc`) com voz por proximidade e frequências de rádio criptografadas, ativado por uma única `#define`.
 
 ---
 
@@ -99,7 +102,7 @@ main()
 public VRP_OnCharacterLoaded(playerid, characterId)
 {
     // Desenhe sua HUD customizada, abra a dialog de seleção de spawn, etc.
-    SendClientMessage(playerid, -1, "Personagem carregado! Escolha onde deseja nascer.");
+    VRP_Notify(playerid, VRP_NOTIFY_SUCCESS, 4000, "Personagem carregado! Escolha onde deseja nascer.");
     return 1;
 }
 ```
@@ -116,7 +119,9 @@ vision-rp/
 ├── core/                      # Sistemas Fundamentais (Obrigatórios)
 │   ├── database.inc           # Conexão MySQL via mysql_connect_file()
 │   ├── logs.inc               # Logs internos no banco e Webhooks para Discord
+│   ├── messages.inc           # Notificações headless (Toast), chat de proximidade e canais
 │   ├── account.inc            # Autenticação com BCrypt, banimentos e staff (y_groups)
+│   ├── admin.inc              # AdminDuty, bans temporários/permanentes, warns, jail e reports
 │   ├── character.inc          # Multi-personagem e timers de auto-save
 │   ├── metadata.inc           # Metadados dinâmicos (Chave-Valor) do personagem
 │   ├── economy.inc            # Carteira, conta bancária, transferências e faturas
@@ -124,13 +129,17 @@ vision-rp/
 │   └── interact.inc           # Pontos de interação (IsPlayerInRangeOfPoint + tecla F)
 ├── modules/                   # Módulos de Gameplay (Headless)
 │   ├── inventory.inc          # Motor de inventário (Slots + Peso + Metadados)
-│   ├── vehicles.inc           # Veículos persistentes, garagens, chaves, combustível e porta-malas
+│   ├── drops.inc              # Itens jogados no chão e coleta por proximidade
+│   ├── vehicles.inc           # Veículos persistentes, chaves, combustível e porta-malas
+│   ├── garages.inc            # Garagens públicas/privadas/facção e pátio de apreensão (Impound)
 │   ├── properties.inc         # Casas, empresas, trancas e cofres
 │   ├── factions.inc           # Organizações, cargos, serviço e salários
 │   ├── jobs.inc               # Empregos civis por etapas/rotas com progressão de Nível e XP
+│   ├── police.inc             # Algemas, escolta, prisão com timer persistente e ficha criminal (MDT)
 │   ├── medical.inc            # Estado de ferido/desacordado (Downed), sangramento e reanimação
 │   ├── shops.inc              # Lojas públicas ou restritas por facção
 │   ├── crafting.inc           # Receitas e validação de materiais
+│   ├── appearance.inc         # Skins e acessórios anexados (AttachedObjects) persistentes
 │   ├── phone.inc              # Backend de contatos, SMS e histórico de chamadas
 │   └── crime.inc              # Cooldowns de roubos, alertas policiais e desmanche
 └── extensions/                # Extensões Opcionais
@@ -146,7 +155,7 @@ Contribuições, relatos de bugs e sugestões de melhorias são muito bem-vindos
 2. Crie uma branch para sua funcionalidade (`git checkout -b feature/NovaFuncionalidade`).
 3. Faça o commit das suas alterações (`git commit -m 'Adiciona NovaFuncionalidade'`).
 4. Envie para a branch (`git push origin feature/NovaFuncionalidade`).
-5. Open a Pull Request.
+5. Abra um Pull Request.
 
 ---
 
