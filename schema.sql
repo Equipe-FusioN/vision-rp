@@ -27,7 +27,7 @@ CREATE TABLE IF NOT EXISTS `vrp_characters` (
   `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_char_name` (`name`),
-  KEY `idx_account_id` (`account_id`),
+  UNIQUE KEY `uk_character_account` (`account_id`),
   CONSTRAINT `fk_char_account` FOREIGN KEY (`account_id`) REFERENCES `vrp_accounts` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
