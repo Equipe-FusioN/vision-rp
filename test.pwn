@@ -149,7 +149,7 @@ stock VRP_RunCompileCoverage()
 	intVal = VRP_GetPropertySafeCash(propId);
 	VRP_DepositPropertySafe(playerid, propId, 100);
 	VRP_WithdrawPropertySafe(playerid, propId, 50);
-	VRP_PutItemInPropertyStorage(propId, "burger", 1, "");
+	VRP_PutItemInPropertyStorage(playerid, propId, "burger", 1, "");
 	VRP_GetPropertyStorageSlot(propId, 0, strBuf, sizeof(strBuf), intVal, strBuf, sizeof(strBuf));
 	VRP_TakeItemFromPropertyStorage(playerid, propId, 0, 1);
 
