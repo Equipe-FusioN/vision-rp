@@ -8,6 +8,8 @@ O **Vision RP (VRP)** é um framework de Roleplay moderno, modular e **100% Head
 
 Inspirado na arquitetura de frameworks modernos, o VRP separa completamente a lógica de negócios, persistência de banco de dados e gerenciamento de estado da camada visual — dando total liberdade para você criar suas próprias interfaces usando TextDraws, Dialogs nativos ou bibliotecas customizadas.
 
+> **Documentação:** Acesse a **[Wiki do Vision RP](https://github.com/Equipe-FusioN/vision-rp/wiki)** para guias detalhados de instalação, configuração e referência completa de todas as funções e callbacks
+
 ---
 
 ## Principais Recursos
@@ -29,14 +31,13 @@ Inspirado na arquitetura de frameworks modernos, o VRP separa completamente a l�
 
 ## Requisitos e Dependências
 
-O VRP foi projetado para ser instalado via **[sampctl](https://github.com)**, que baixa e resolve automaticamente todas as dependências necessárias:
+O VRP foi projetado para ser instalado via **[sampctl](https://github.com/Southclaws/sampctl)**, que baixa e resolve automaticamente todas as dependências necessárias:
 
-* [pawn-lang/samp-stdlib](https://github.com)
-* [pawn-lang/YSI-Includes (5.x)](https://github.com)
-* [pBlueG/SA-MP-MySQL (R41-4)](https://github.com)
-* [Y-Less/sscanf (v2.13.2+)](https://github.com)
-* [Sreyas-Sreelal/samp-bcrypt (0.4.1)](https://github.com)
-* *(Opcional)* [CyberMor/sampvoice](https://github.com) — Necessário apenas se `VRP_USE_SAMPVOICE` estiver ativado.
+* [pawn-lang/YSI-Includes (5.x)](https://github.com/pawn-lang/YSI-Includes)
+* [pBlueG/SA-MP-MySQL (R41-4)](https://github.com/pBlueG/SA-MP-MySQL)
+* [Y-Less/sscanf (v2.13.2+)](https://github.com/Y-Less/sscanf)
+* [Sreyas-Sreelal/samp-bcrypt (0.4.1)](https://github.com/Sreyas-Sreelal/samp-bcrypt)
+* *(Opcional)* [CyberMor/sampvoice](https://github.com/CyberMor/sampvoice) — Necessário apenas se `VRP_USE_SAMPVOICE` estiver ativado.
 
 ---
 
@@ -68,7 +69,7 @@ hostname = 127.0.0.1
 username = root
 password = 
 database = vision_rp
-port = 3306
+server_port = 3306
 auto_reconnect = true
 pool_size = 2
 ```

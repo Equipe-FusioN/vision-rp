@@ -66,9 +66,9 @@ stock VRP_SendProximityMessage(playerid, Float:range, color, const fmat[], va_ar
 	new vw = GetPlayerVirtualWorld(playerid);
 	new interior = GetPlayerInterior(playerid);
 
-	foreach (new i : VRP_ActiveCharacters)
+	for (new i = 0; i < MAX_PLAYERS; i++)
 	{
-		if (GetPlayerVirtualWorld(i) == vw && GetPlayerInterior(i) == interior)
+		if (VRP_IsCharacterLoaded(i) && GetPlayerVirtualWorld(i) == vw && GetPlayerInterior(i) == interior)
 		{
 			if (IsPlayerInRangeOfPoint(i, range, x, y, z))
 			{
@@ -87,9 +87,9 @@ stock VRP_SendFactionMessage(factionId, color, const fmat[], va_args<>)
 	new text[144];
 	va_format(text, sizeof(text), fmat, va_start<3>);
 
-	foreach (new i : VRP_ActiveCharacters)
+	for (new i = 0; i < MAX_PLAYERS; i++)
 	{
-		if (VRP_GetPlayerFaction(i) == factionId)
+		if (VRP_IsCharacterLoaded(i) && VRP_GetPlayerFaction(i) == factionId)
 		{
 			SendClientMessage(i, color, text);
 		}
@@ -103,9 +103,9 @@ stock VRP_SendAdminMessage(minAdminLevel = 1, color = 0xFF6347FF, const fmat[], 
 	new text[144];
 	va_format(text, sizeof(text), fmat, va_start<3>);
 
-	foreach (new i : VRP_ActiveCharacters)
+	for (new i = 0; i < MAX_PLAYERS; i++)
 	{
-		if (VRP_GetAccountAdminLevel(i) >= minAdminLevel)
+		if (VRP_IsCharacterLoaded(i) && VRP_GetAccountAdminLevel(i) >= minAdminLevel)
 		{
 			SendClientMessage(i, color, text);
 		}

@@ -14,15 +14,19 @@ stock MySQL:VRP_GetDatabase()
 
 hook OnGameModeInit()
 {
-	g_DatabaseHandle = mysql_connect_file(VRP_MYSQL_FILE);
+	#if defined VRP_MYSQL_FILE
+		g_DatabaseHandle = mysql_connect_file(VRP_MYSQL_FILE);
+	#else
+		g_DatabaseHandle = mysql_connect_file();
+	#endif
 
 	if (g_DatabaseHandle == MYSQL_INVALID_HANDLE || mysql_errno(g_DatabaseHandle) != 0)
 	{
-		printf("[VRP ERROR] Failed to connect to MySQL using file '%s' (Error: %d).", VRP_MYSQL_FILE, mysql_errno(g_DatabaseHandle));
+		printf("[VRP ERROR] Failed to connect to MySQL (Error: %d).", mysql_errno(g_DatabaseHandle));
 	}
 	else
 	{
-		printf("[VRP] MySQL connection established via '%s'.", VRP_MYSQL_FILE);
+		print("[VRP] MySQL connection established successfully.");
 	}
 	return 1;
 }

@@ -22,9 +22,12 @@ stock VRP_GetPlayerPhoneNumber(playerid, dest[], len = sizeof(dest))
 stock VRP_GetPlayerByPhoneNumber(const number[])
 {
 	if (number[0] == '\0') return INVALID_PLAYER_ID;
-	foreach (new i : VRP_ActiveCharacters)
+	for (new i = 0; i < MAX_PLAYERS; i++)
 	{
-		if (!strcmp(PlayerPhoneNumber[i], number, false)) return i;
+		if (VRP_IsCharacterLoaded(i) && !strcmp(PlayerPhoneNumber[i], number, false))
+		{
+			return i;
+		}
 	}
 	return INVALID_PLAYER_ID;
 }

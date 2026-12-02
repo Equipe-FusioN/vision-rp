@@ -14,6 +14,10 @@
 #endif
 
 // YSI 5.x Core
+#if !defined CGEN_MEMORY
+	#define CGEN_MEMORY             (50000)
+#endif
+
 #include <YSI_Coding\y_hooks>
 #include <YSI_Coding\y_inline>
 #include <YSI_Coding\y_timers>
@@ -135,25 +139,29 @@
 	#define VRP_MAX_ATTACHED_ACCESSORIES (10) // Limite nativo de slots de AttachedObject do SA-MP (0 a 9)
 #endif
 
-// Fundação
+#if !defined VRP_PROPERTY_STORAGE_SLOTS
+	#define VRP_PROPERTY_STORAGE_SLOTS  (30)
+#endif
+
+// Fundação (Core)
 #include "core/database.inc"
 #include "core/logs.inc"
 #include "core/account.inc"
 #include "core/character.inc"
-#include "core/metadata.inc"
 #include "core/admin.inc"
+#include "core/metadata.inc"
 #include "core/economy.inc"
 #include "core/status.inc"
 #include "core/interact.inc"
-#include "core/messages.inc"
 
-// Gameplay
+// Gameplay (Modules)
+#include "modules/factions.inc"
+#include "core/messages.inc"      // <-- Fica aqui pois depende de character.inc, account.inc e factions.inc
 #include "modules/inventory.inc"
 #include "modules/shops.inc"
 #include "modules/vehicles.inc"
 #include "modules/properties.inc"
 #include "modules/jobs.inc"
-#include "modules/factions.inc"
 #include "modules/crafting.inc"
 #include "modules/phone.inc"
 #include "modules/crime.inc"

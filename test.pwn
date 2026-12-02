@@ -1,6 +1,236 @@
+#define VRP_MYSQL_FILE          "mysql.ini"
+#define VRP_MAX_CHARACTERS      (3)
+
+// Descomente a linha abaixo apenas se tiver <sampvoice> instalado no ambiente de teste
+// #define VRP_USE_SAMPVOICE
+
 #include "vrp.inc"
 
 main()
 {
-	print("Vision RP - Compilado com sucesso!");
+	print("==================================================");
+	print("  Vision RP (VRP) - Build & Coverage Verification ");
+	print("==================================================");
+
+	new bool:runCoverage = false;
+	if (runCoverage)
+	{
+		VRP_RunCompileCoverage();
+	}
+
+}
+
+// Fun��o nunca executada em runtime, mas for�a o compilador Pawn a validar
+// a sintaxe e tipagem de TODAS as fun��es stock dos 24 m�dulos do framework.
+stock VRP_RunCompileCoverage()
+{
+	new playerid = 0, targetid = 1;
+	new strBuf[128], intVal, Float:fVal, bool:boolVal;
+	new Float:fx, Float:fy, Float:fz, Float:fa, interior, vw;
+
+	// 1. core/database.inc & core/logs.inc
+	new MySQL:db = VRP_GetDatabase();
+	#pragma unused db
+	VRP_Log("TEST", "Coverage test log", "");
+
+	// 2. core/messages.inc
+	VRP_Notify(playerid, VRP_NOTIFY_INFO, 3000, "Test notify %d", 1);
+	VRP_SendMessage(playerid, -1, "Test msg %s", "ok");
+	VRP_SendGlobalMessage(-1, "Global msg %d", 1);
+	VRP_SendProximityMessage(playerid, 15.0, -1, "Prox msg %s", "hi");
+	VRP_SendFactionMessage(1, -1, "Faction msg %d", 1);
+	VRP_SendAdminMessage(1, -1, "Admin msg %d", 1);
+
+	// 3. core/account.inc & core/admin.inc
+	boolVal = VRP_IsAccountLogged(playerid);
+	intVal = VRP_GetAccountID(playerid);
+	intVal = VRP_GetAccountAdminLevel(playerid);
+	VRP_SetAccountAdminLevel(playerid, 5);
+	VRP_CheckAccount(playerid, "TestUser");
+	VRP_RegisterAccount(playerid, "TestUser", "123456", "test@vrp.com");
+	VRP_LoginAccount(playerid, "TestUser", "123456");
+
+	boolVal = VRP_IsPlayerAdminDuty(playerid);
+	VRP_SetPlayerAdminDuty(playerid, true);
+	VRP_BanAccount(1, 1, "Test ban", 3600);
+	VRP_UnbanAccount(1);
+	VRP_AddAccountWarn(1, 1, "Test warn");
+	VRP_SetPlayerAdminJail(playerid, 120, "Test jail");
+	intVal = VRP_GetPlayerAdminJailTime(playerid);
+	new repId = VRP_CreateReport(playerid, "Need help");
+	VRP_ClaimReport(repId, playerid);
+	VRP_CloseReport(repId, playerid);
+
+	// 4. core/character.inc & core/metadata.inc
+	boolVal = VRP_IsCharacterLoaded(playerid);
+	intVal = VRP_GetCharacterID(playerid);
+	VRP_GetCharacterName(playerid, strBuf, sizeof(strBuf));
+	VRP_GetCharacterLastPos(playerid, fx, fy, fz, fa, interior, vw);
+	VRP_FetchAccountCharacters(playerid);
+	VRP_GetFetchedCharacterInfo(0, intVal, strBuf, sizeof(strBuf), intVal);
+	VRP_CreateCharacter(playerid, "John_Dee", 26, 0.0, 0.0, 3.0, 0.0);
+	VRP_LoadCharacter(playerid, 1);
+	VRP_SaveCharacter(playerid);
+
+	VRP_SetMetadata(playerid, "test_key", "test_val");
+	VRP_GetMetadata(playerid, "test_key", strBuf, sizeof(strBuf));
+	VRP_SetMetadataInt(playerid, "test_int", 42);
+	intVal = VRP_GetMetadataInt(playerid, "test_int", 0);
+
+	// 5. core/economy.inc
+	intVal = VRP_GetCash(playerid);
+	intVal = VRP_GetBank(playerid);
+	VRP_GiveCash(playerid, 100, "Test");
+	VRP_TakeCash(playerid, 50, "Test");
+	VRP_GiveBank(playerid, 500, "Test");
+	VRP_TakeBank(playerid, 100, "Test");
+	VRP_TransferBank(playerid, targetid, 50, "Test");
+	intVal = VRP_GetDirtyMoney(playerid);
+	VRP_GiveDirtyMoney(playerid, 1000, "Heist");
+	VRP_TakeDirtyMoney(playerid, 200, "Seized");
+	VRP_LaunderMoney(playerid, 500, 15.0, true);
+	intVal = VRP_ApplyBankTax(playerid, 2.5, "Tax");
+	VRP_FetchBankStatement(playerid, 10);
+	VRP_GetFetchedTransaction(0, strBuf, sizeof(strBuf), intVal, strBuf, sizeof(strBuf), strBuf, sizeof(strBuf));
+	VRP_CreateInvoice(1, 2, 250, "Speeding Ticket");
+	VRP_PayInvoice(playerid, 1);
+
+	// 6. core/status.inc & core/interact.inc
+	fVal = VRP_GetHunger(playerid);
+	fVal = VRP_GetThirst(playerid);
+	fVal = VRP_GetStress(playerid);
+	VRP_SetHunger(playerid, 80.0);
+	VRP_SetThirst(playerid, 75.0);
+	VRP_SetStress(playerid, 10.0);
+
+	new ptId = VRP_CreateInteractPoint("test_point", 0.0, 0.0, 3.0, 2.0, -1, -1, 1);
+	intVal = VRP_GetPlayerNearestInteract(playerid);
+	VRP_DestroyInteractPoint(ptId);
+
+	// 7. modules/inventory.inc & modules/drops.inc
+	intVal = VRP_RegisterItem("burger", 0.3, true);
+	intVal = VRP_GetItemIdByName("burger");
+	fVal = VRP_GetPlayerInventoryWeight(playerid);
+	VRP_GiveItem(playerid, "burger", 2, "");
+	boolVal = VRP_HasItem(playerid, "burger", 1);
+	VRP_GetInventorySlotData(playerid, 0, strBuf, sizeof(strBuf), intVal, strBuf, sizeof(strBuf));
+	VRP_UseInventorySlot(playerid, 0);
+	new dropId = VRP_DropInventorySlot(playerid, 0, 1);
+	intVal = VRP_GetPlayerNearestDrop(playerid, 2.0);
+	VRP_PickupGroundDrop(playerid, dropId);
+	VRP_RemoveItemFromSlot(playerid, 0, 1);
+
+	// 8. modules/vehicles.inc & modules/garages.inc
+	VRP_CreateOwnedVehicle(playerid, 411, "VRP0001", 1, 1);
+	new vSlot = VRP_SpawnOwnedVehicle(1, 0.0, 0.0, 3.0, 0.0);
+	intVal = VRP_GetVehicleSlotByGameID(1);
+	fVal = VRP_GetVehicleFuel(vSlot);
+	VRP_SetVehicleFuel(vSlot, 90.0);
+	VRP_SetVehiclePaintjob(vSlot, 0);
+	VRP_SetVehicleColors(vSlot, 3, 3);
+	boolVal = VRP_HasVehicleKey(playerid, vSlot);
+	VRP_ToggleVehicleLock(vSlot);
+	VRP_PutItemInTrunk(vSlot, "burger", 1, "");
+	VRP_SaveOwnedVehicle(vSlot);
+	VRP_DespawnOwnedVehicle(vSlot);
+
+	new gId = VRP_RegisterGarage("Central Garage", 0, 0.0, 0.0, 3.0, 5.0, 5.0, 3.0, 90.0, 0);
+	intVal = VRP_GetPlayerNearestGarage(playerid, 3.0);
+	VRP_GetGarageSpawnPos(gId, fx, fy, fz, fa);
+	VRP_FetchPlayerGarageVehicles(playerid, gId);
+	VRP_GetFetchedGarageVehicle(0, intVal, intVal, strBuf, sizeof(strBuf), fVal, intVal);
+	VRP_ImpoundVehicle(1, 1, 500, "Illegal Parking");
+	VRP_ReleaseImpoundedVehicle(playerid, 1, 500);
+
+	// 9. modules/properties.inc
+	VRP_LoadAllProperties();
+	new propId = VRP_GetPlayerNearestProperty(playerid, 2.0, boolVal);
+	VRP_BuyProperty(playerid, propId);
+	VRP_TogglePropertyLock(playerid, propId);
+	VRP_EnterProperty(playerid, propId);
+	VRP_ExitProperty(playerid, propId);
+	intVal = VRP_GetPropertySafeCash(propId);
+	VRP_DepositPropertySafe(playerid, propId, 100);
+	VRP_WithdrawPropertySafe(playerid, propId, 50);
+	VRP_PutItemInPropertyStorage(propId, "burger", 1, "");
+	VRP_GetPropertyStorageSlot(propId, 0, strBuf, sizeof(strBuf), intVal, strBuf, sizeof(strBuf));
+	VRP_TakeItemFromPropertyStorage(playerid, propId, 0, 1);
+
+	// 10. modules/factions.inc, modules/jobs.inc, modules/police.inc & modules/medical.inc
+	new facId = VRP_RegisterFaction("Police", "police");
+	VRP_SetFactionRankSalary(facId, 0, 1500);
+	VRP_SetPlayerFaction(playerid, facId, 0);
+	intVal = VRP_GetPlayerFaction(playerid);
+	intVal = VRP_GetPlayerFactionRank(playerid);
+	VRP_SetPlayerDuty(playerid, true);
+	boolVal = VRP_IsPlayerOnDuty(playerid);
+
+	new jobId = VRP_RegisterJob("Trucker", 300, 15, 100);
+	intVal = VRP_GetJobIdByName("Trucker");
+	VRP_SetPlayerJob(playerid, jobId);
+	intVal = VRP_GetPlayerJob(playerid);
+	intVal = VRP_GetPlayerJobLevel(playerid, jobId);
+	intVal = VRP_GetPlayerJobXP(playerid, jobId);
+	VRP_StartJobShift(playerid, 2);
+	boolVal = VRP_IsPlayerWorking(playerid);
+	intVal = VRP_GetPlayerJobStep(playerid);
+	VRP_AdvanceJobStep(playerid);
+	VRP_CompleteJobTask(playerid, 50);
+	VRP_EndJobShift(playerid);
+
+	VRP_SetPlayerCuffed(playerid, true, targetid);
+	boolVal = VRP_IsPlayerCuffed(playerid);
+	VRP_SetPlayerEscort(playerid, targetid);
+	VRP_JailPlayer(playerid, 300, targetid, "Robbery");
+	intVal = VRP_GetPlayerJailTime(playerid);
+	VRP_ReducePlayerJailTime(playerid, 30);
+	VRP_AddCriminalRecord(1, 2, "Grand Theft Auto", 1000, 300);
+
+	VRP_SetPlayerDowned(playerid, targetid, 24);
+	boolVal = VRP_IsPlayerDowned(playerid);
+	intVal = VRP_GetPlayerBleedoutTime(playerid);
+	VRP_RevivePlayer(playerid, targetid, 60.0);
+	VRP_ForceBleedout(playerid);
+
+	// 11. modules/shops.inc, modules/crafting.inc, modules/appearance.inc, modules/phone.inc & modules/crime.inc
+	new shopId = VRP_RegisterShop("24/7 Market", 0);
+	VRP_AddShopItem(shopId, "burger", 25);
+	intVal = VRP_GetShopItemCount(shopId);
+	VRP_GetShopItemData(shopId, 0, strBuf, sizeof(strBuf), intVal);
+	VRP_BuyShopItem(playerid, shopId, 0, 1, false);
+
+	new recId = VRP_RegisterRecipe("Burger Meal", "burger", 1, 3000);
+	VRP_AddRecipeIngredient(recId, "burger", 1);
+	boolVal = VRP_CanPlayerCraft(playerid, recId);
+	VRP_StartCrafting(playerid, recId);
+
+	VRP_SetCharacterSkin(playerid, 294);
+	VRP_SetCharacterAccessory(playerid, 0, 18926, 2);
+	VRP_ReapplyCharacterAccessories(playerid);
+	VRP_RemoveCharacterAccessory(playerid, 0);
+
+	VRP_GetPlayerPhoneNumber(playerid, strBuf, sizeof(strBuf));
+	intVal = VRP_GetPlayerByPhoneNumber("555-0001");
+	VRP_AddPhoneContact(playerid, "Mechanic", "555-0002");
+	VRP_SendPhoneSMS(playerid, "555-0002", "Need a tow");
+	VRP_StartPhoneCall(playerid, "555-0002");
+	VRP_AnswerPhoneCall(targetid);
+	VRP_HangupPhoneCall(playerid);
+
+	new robId = VRP_RegisterRobberyPoint("Store Vault", 0.0, 0.0, 3.0, 900);
+	VRP_StartRobbery(playerid, robId, 15000);
+	VRP_StartVehicleChop(playerid, 1, 10000);
+
+	#if defined _sampvoice_included
+		VRP_SetPlayerRadioFrequency(playerid, 1);
+		intVal = VRP_GetPlayerRadioFrequency(playerid);
+	#endif
+
+	#pragma unused intVal, fVal, boolVal
+}
+
+// Valida��o de assinaturas das Callbacks Headless
+public VRP_OnCharacterLoaded(playerid, characterId)
+{
+	return 1;
 }

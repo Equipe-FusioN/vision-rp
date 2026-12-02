@@ -209,3 +209,33 @@ CREATE TABLE IF NOT EXISTS `vrp_character_accessories` (
   PRIMARY KEY (`character_id`, `slot`),
   CONSTRAINT `fk_acc_character` FOREIGN KEY (`character_id`) REFERENCES `vrp_characters` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+ALTER TABLE `vrp_vehicles`
+  ADD COLUMN `paintjob` TINYINT NOT NULL DEFAULT 3,
+  ADD COLUMN `health` FLOAT NOT NULL DEFAULT 1000.0,
+  ADD COLUMN `mods` VARCHAR(128) NOT NULL DEFAULT '';
+
+CREATE TABLE IF NOT EXISTS `vrp_property_storage` (
+  `property_id` INT UNSIGNED NOT NULL,
+  `slot` TINYINT UNSIGNED NOT NULL,
+  `item_name` VARCHAR(32) NOT NULL,
+  `amount` INT UNSIGNED NOT NULL DEFAULT 1,
+  `metadata` VARCHAR(128) NOT NULL DEFAULT '',
+  PRIMARY KEY (`property_id`, `slot`),
+  CONSTRAINT `fk_storage_property` FOREIGN KEY (`property_id`) REFERENCES `vrp_properties` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS `vrp_bank_transactions` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `character_id` INT UNSIGNED NOT NULL,
+  `type` ENUM('credit', 'debit') NOT NULL,
+  `amount` INT UNSIGNED NOT NULL,
+  `description` VARCHAR(64) NOT NULL,
+  `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_tx_character` (`character_id`),
+  CONSTRAINT `fk_tx_character` FOREIGN KEY (`character_id`) REFERENCES `vrp_characters` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+ALTER TABLE `vrp_characters`
+  ADD COLUMN `dirty_money` INT UNSIGNED NOT NULL DEFAULT 0;

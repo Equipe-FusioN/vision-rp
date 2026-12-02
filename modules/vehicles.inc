@@ -3,6 +3,8 @@
 #endif
 #define _vrp_vehicles_included
 
+#define VRP_MAX_VEHICLE_MODS        (14)
+
 enum E_VRP_VEHICLE_DATA
 {
 	vehDbID,
@@ -12,7 +14,10 @@ enum E_VRP_VEHICLE_DATA
 	vehPlate[12],
 	vehColor1,
 	vehColor2,
+	vehPaintjob,
+	Float:vehHealth,
 	Float:vehFuel,
+	vehMods[VRP_MAX_VEHICLE_MODS],
 	bool:vehLocked,
 	bool:vehSpawned
 };
@@ -63,6 +68,23 @@ stock VRP_SetVehicleFuel(vrpVehId, Float:fuel)
 	return 1;
 }
 
+stock VRP_SetVehiclePaintjob(vrpVehId, paintjobId)
+{
+	if (!Iter_Contains(VRP_SpawnedVehicles, vrpVehId)) return 0;
+	VehicleData[vrpVehId][vehPaintjob] = paintjobId;
+	ChangeVehiclePaintjob(VehicleData[vrpVehId][vehGameID], paintjobId);
+	return 1;
+}
+
+stock VRP_SetVehicleColors(vrpVehId, color1, color2)
+{
+	if (!Iter_Contains(VRP_SpawnedVehicles, vrpVehId)) return 0;
+	VehicleData[vrpVehId][vehColor1] = color1;
+	VehicleData[vrpVehId][vehColor2] = color2;
+	ChangeVehicleColor(VehicleData[vrpVehId][vehGameID], color1, color2);
+	return 1;
+}
+
 // Verifica se o jogador é dono ou possui a chave física ("vehicle_key" com metadado "plate:PLACA")
 stock bool:VRP_HasVehicleKey(playerid, vrpVehId)
 {
@@ -85,7 +107,7 @@ stock bool:VRP_HasVehicleKey(playerid, vrpVehId)
 	return false;
 }
 
-// Criar novo veículo no banco (ex: ao comprar na concessionária)
+// Criar novo veículo no banco
 stock VRP_CreateOwnedVehicle(playerid, model, const plate[], color1 = 1, color2 = 1)
 {
 	if (!VRP_IsCharacterLoaded(playerid)) return 0;
@@ -105,7 +127,6 @@ public VRP_Internal_OnVehCreated(playerid, const plate[])
 	if (!IsPlayerConnected(playerid)) return 0;
 	new vehDbId = cache_insert_id();
 
-	// Entrega a chave física no inventário se o item "vehicle_key" estiver registrado
 	new meta[32];
 	format(meta, sizeof(meta), "plate:%s", plate);
 	VRP_GiveItem(playerid, "vehicle_key", 1, meta);
@@ -134,16 +155,41 @@ public VRP_Internal_OnVehFetch(slot, Float:x, Float:y, Float:z, Float:a)
 {
 	if (cache_num_rows() == 0) return 0;
 
+	new modsStr[128];
 	cache_get_value_name_int(0, "id", VehicleData[slot][vehDbID]);
 	cache_get_value_name_int(0, "owner_char_id", VehicleData[slot][vehOwnerCharID]);
 	cache_get_value_name_int(0, "model", VehicleData[slot][vehModel]);
 	cache_get_value_name(0, "plate", VehicleData[slot][vehPlate], 12);
 	cache_get_value_name_int(0, "color1", VehicleData[slot][vehColor1]);
 	cache_get_value_name_int(0, "color2", VehicleData[slot][vehColor2]);
+	cache_get_value_name_int(0, "paintjob", VehicleData[slot][vehPaintjob]);
+	cache_get_value_name_float(0, "health", VehicleData[slot][vehHealth]);
 	cache_get_value_name_float(0, "fuel", VehicleData[slot][vehFuel]);
+	cache_get_value_name(0, "mods", modsStr, sizeof(modsStr));
 
 	new gameVehId = CreateVehicle(VehicleData[slot][vehModel], x, y, z, a, VehicleData[slot][vehColor1], VehicleData[slot][vehColor2], -1);
 	SetVehicleNumberPlate(gameVehId, VehicleData[slot][vehPlate]);
+
+	if (VehicleData[slot][vehHealth] < 250.0) VehicleData[slot][vehHealth] = 250.0;
+	SetVehicleHealth(gameVehId, VehicleData[slot][vehHealth]);
+
+	if (VehicleData[slot][vehPaintjob] >= 0 && VehicleData[slot][vehPaintjob] <= 2)
+	{
+		ChangeVehiclePaintjob(gameVehId, VehicleData[slot][vehPaintjob]);
+	}
+
+	// Parse dos 14 componentes de tuning salvos como "mod0,mod1,...,mod13"
+	if (modsStr[0] != '\0')
+	{
+		sscanf(modsStr, "p<,>a<d>[14]", VehicleData[slot][vehMods]);
+		for (new m = 0; m < VRP_MAX_VEHICLE_MODS; m++)
+		{
+			if (VehicleData[slot][vehMods][m] > 0)
+			{
+				AddVehicleComponent(gameVehId, VehicleData[slot][vehMods][m]);
+			}
+		}
+	}
 
 	VehicleData[slot][vehGameID] = gameVehId;
 	VehicleData[slot][vehLocked] = true;
@@ -185,17 +231,37 @@ public VRP_Internal_OnTrunkLoaded(slot)
 	return 1;
 }
 
-// Guardar veículo na garagem (salva combustível e destrói)
+// Salvar estado completo do veículo (Saúde, Combustível, Cores, Paintjob e Tuning)
+stock bool:VRP_SaveOwnedVehicle(vrpVehId)
+{
+	if (!Iter_Contains(VRP_SpawnedVehicles, vrpVehId)) return false;
+
+	new gameVeh = VehicleData[vrpVehId][vehGameID];
+	GetVehicleHealth(gameVeh, VehicleData[vrpVehId][vehHealth]);
+
+	new modsStr[128];
+	for (new m = 0; m < VRP_MAX_VEHICLE_MODS; m++)
+	{
+		VehicleData[vrpVehId][vehMods][m] = GetVehicleComponentInSlot(gameVeh, m);
+		format(modsStr, sizeof(modsStr), "%s%d%s", modsStr, VehicleData[vrpVehId][vehMods][m], (m < VRP_MAX_VEHICLE_MODS - 1) ? "," : "");
+	}
+
+	new query[512];
+	mysql_format(VRP_GetDatabase(), query, sizeof(query),
+		"UPDATE `vrp_vehicles` SET `color1` = %d, `color2` = %d, `paintjob` = %d, `health` = %f, `fuel` = %f, `mods` = '%e' WHERE `id` = %d",
+		VehicleData[vrpVehId][vehColor1], VehicleData[vrpVehId][vehColor2], VehicleData[vrpVehId][vehPaintjob],
+		VehicleData[vrpVehId][vehHealth], VehicleData[vrpVehId][vehFuel], modsStr, VehicleData[vrpVehId][vehDbID]
+	);
+	mysql_tquery(VRP_GetDatabase(), query);
+	return true;
+}
+
+// Guardar veículo na garagem (salva tudo e destrói)
 stock bool:VRP_DespawnOwnedVehicle(vrpVehId)
 {
 	if (!Iter_Contains(VRP_SpawnedVehicles, vrpVehId)) return false;
 
-	new query[160];
-	mysql_format(VRP_GetDatabase(), query, sizeof(query),
-		"UPDATE `vrp_vehicles` SET `fuel` = %f WHERE `id` = %d",
-		VehicleData[vrpVehId][vehFuel], VehicleData[vrpVehId][vehDbID]
-	);
-	mysql_tquery(VRP_GetDatabase(), query);
+	VRP_SaveOwnedVehicle(vrpVehId);
 
 	DestroyVehicle(VehicleData[vrpVehId][vehGameID]);
 	VehicleData[vrpVehId][vehSpawned] = false;
@@ -229,38 +295,35 @@ stock bool:VRP_PutItemInTrunk(vrpVehId, const itemName[], amount = 1, const meta
 		if (!VehicleTrunk[vrpVehId][i][tSlotUsed])
 		{
 			VehicleTrunk[vrpVehId][i][tSlotUsed] = true;
-			format(VehicleTrunk[vrpVehId][i][tSlotItemName], 32, "%s", itemName);
-			VehicleTrunk[vrpVehId][i][tSlotAmount] = amount;
-			format(VehicleTrunk[vrpVehId][i][tSlotMetadata], 128, "%s", metadata);
-
-			new query[384];
-			mysql_format(VRP_GetDatabase(), query, sizeof(query),
-				"INSERT INTO `vrp_vehicle_trunks` (`vehicle_id`, `slot`, `item_name`, `amount`, `metadata`) VALUES (%d, %d, '%e', %d, '%e')",
-				VehicleData[vrpVehId][vehDbID], i, itemName, amount, metadata
-			);
-			mysql_tquery(VRP_GetDatabase(), query);
-			return true;
-		}
-	}
-	return false;
+            format(VehicleTrunk[vrpVehId][i][tSlotItemName], 32, "%s", itemName);
+            VehicleTrunk[vrpVehId][i][tSlotAmount] = amount;
+            format(VehicleTrunk[vrpVehId][i][tSlotMetadata], 128, "%s", metadata);
+            new query[384];
+            mysql_format(VRP_GetDatabase(), query, sizeof(query),
+                "INSERT INTO vrp_vehicle_trunks (vehicle_id, slot, item_name, amount, metadata) VALUES (%d, %d, '%e', %d, '%e')",
+            VehicleData[vrpVehId][vehDbID], i, itemName, amount, metadata);
+            mysql_tquery(VRP_GetDatabase(), query);
+            return true;
+        }
+    }
+    return false;
 }
 
 // Timer de consumo de combustível
 task VRP_FuelConsumptionTask[VRP_FUEL_TICK_INTERVAL]()
 {
-	new engine, lights, alarm, doors, bonnet, boot, objective;
-	foreach (new i : VRP_SpawnedVehicles)
-	{
-		new gameVeh = VehicleData[i][vehGameID];
-		GetVehicleParamsEx(gameVeh, engine, lights, alarm, doors, bonnet, boot, objective);
-
-		if (engine == VEHICLE_PARAMS_ON && VehicleData[i][vehFuel] > 0.0)
-		{
-			VRP_SetVehicleFuel(i, VehicleData[i][vehFuel] - 0.3);
-			if (VehicleData[i][vehFuel] <= 0.0)
-			{
-				SetVehicleParamsEx(gameVeh, VEHICLE_PARAMS_OFF, lights, alarm, doors, bonnet, boot, objective);
-			}
-		}
-	}
+    new engine, lights, alarm, doors, bonnet, boot, objective;
+    foreach (new i : VRP_SpawnedVehicles)
+    {
+        new gameVeh = VehicleData[i][vehGameID];
+        GetVehicleParamsEx(gameVeh, engine, lights, alarm, doors, bonnet, boot, objective);
+        if (engine == VEHICLE_PARAMS_ON && VehicleData[i][vehFuel] > 0.0)
+        {
+            VRP_SetVehicleFuel(i, VehicleData[i][vehFuel] - 0.3);
+            if (VehicleData[i][vehFuel] <= 0.0)
+            {
+                SetVehicleParamsEx(gameVeh, VEHICLE_PARAMS_OFF, lights, alarm, doors, bonnet, boot, objective);
+            }
+        }
+    }
 }

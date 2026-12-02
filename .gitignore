@@ -11,8 +11,8 @@
 dependencies/
 
 # Dependency versions lockfile
-pawn.lock
-
+*.lock
+.sampctl-runtime.json
 
 #
 # Server/gamemode related files
@@ -23,6 +23,7 @@ pawn.lock
 # but make sure the `rcon_password` field is set externally
 # you can use the environment variable `SAMP_RCON_PASSWORD` to do this.
 server.cfg
+sampctl_build_file.inc 
 
 # Plugins directory
 plugins/
@@ -48,3 +49,4 @@ samp.ban
 #
 
 *.sublime-workspace
+mysql.ini

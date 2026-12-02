@@ -23,13 +23,23 @@ enum E_VRP_PROPERTY_DATA
 	bool:propLocked
 };
 
+enum E_VRP_PROP_STORAGE_SLOT
+{
+	bool:pSlotUsed,
+	pSlotItemName[32],
+	pSlotAmount,
+	pSlotMetadata[128]
+};
+
 static PropertyData[VRP_MAX_PROPERTIES][E_VRP_PROPERTY_DATA];
+static PropertyStorage[VRP_MAX_PROPERTIES][VRP_PROPERTY_STORAGE_SLOTS][E_VRP_PROP_STORAGE_SLOT];
 new Iterator:VRP_Properties<VRP_MAX_PROPERTIES>;
 
 // Callbacks Headless
 forward VRP_OnPropertiesLoaded(count);
 forward VRP_OnPropertyPurchased(playerid, propId);
 forward VRP_OnPropertyLockChanged(propId, bool:locked);
+forward VRP_OnPropertyStorageUpdated(propId);
 
 stock VRP_LoadAllProperties()
 {
@@ -58,8 +68,35 @@ public VRP_Internal_OnPropsLoaded()
 		PropertyData[i][propLocked] = true;
 
 		Iter_Add(VRP_Properties, i);
+
+		// Carrega os itens do baú da propriedade
+		new query[160];
+		mysql_format(VRP_GetDatabase(), query, sizeof(query),
+			"SELECT `slot`, `item_name`, `amount`, `metadata` FROM `vrp_property_storage` WHERE `property_id` = %d",
+			PropertyData[i][propDbID]
+		);
+		mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnPropStorageLoad", "d", i);
 	}
 	CallLocalFunction("VRP_OnPropertiesLoaded", "d", rows);
+	return 1;
+}
+
+forward VRP_Internal_OnPropStorageLoad(propId);
+public VRP_Internal_OnPropStorageLoad(propId)
+{
+	new rows = cache_num_rows();
+	for (new i = 0; i < rows; i++)
+	{
+		new slot;
+		cache_get_value_name_int(i, "slot", slot);
+		if (slot >= 0 && slot < VRP_PROPERTY_STORAGE_SLOTS)
+		{
+			PropertyStorage[propId][slot][pSlotUsed] = true;
+			cache_get_value_name(i, "item_name", PropertyStorage[propId][slot][pSlotItemName], 32);
+			cache_get_value_name_int(i, "amount", PropertyStorage[propId][slot][pSlotAmount]);
+			cache_get_value_name(i, "metadata", PropertyStorage[propId][slot][pSlotMetadata], 128);
+		}
+	}
 	return 1;
 }
 
@@ -132,8 +169,124 @@ stock bool:VRP_TogglePropertyLock(playerid, propId)
 	return true;
 }
 
+// Cofre Financeiro da Propriedade
+stock VRP_GetPropertySafeCash(propId)
+{
+	if (!Iter_Contains(VRP_Properties, propId)) return 0;
+	return PropertyData[propId][propSafeCash];
+}
+
+stock bool:VRP_DepositPropertySafe(playerid, propId, amount)
+{
+	if (!Iter_Contains(VRP_Properties, propId) || amount <= 0) return false;
+	if (!VRP_TakeCash(playerid, amount, "Property Safe Deposit")) return false;
+
+	PropertyData[propId][propSafeCash] += amount;
+
+	new query[160];
+	mysql_format(VRP_GetDatabase(), query, sizeof(query),
+		"UPDATE `vrp_properties` SET `safe_cash` = %d WHERE `id` = %d",
+		PropertyData[propId][propSafeCash], PropertyData[propId][propDbID]
+	);
+	mysql_tquery(VRP_GetDatabase(), query);
+	return true;
+}
+
+stock bool:VRP_WithdrawPropertySafe(playerid, propId, amount)
+{
+	if (!Iter_Contains(VRP_Properties, propId) || amount <= 0) return false;
+	if (PropertyData[propId][propOwnerCharID] != VRP_GetCharacterID(playerid)) return false;
+	if (PropertyData[propId][propSafeCash] < amount) return false;
+
+	PropertyData[propId][propSafeCash] -= amount;
+	VRP_GiveCash(playerid, amount, "Property Safe Withdraw");
+
+	new query[160];
+	mysql_format(VRP_GetDatabase(), query, sizeof(query),
+		"UPDATE `vrp_properties` SET `safe_cash` = %d WHERE `id` = %d",
+		PropertyData[propId][propSafeCash], PropertyData[propId][propDbID]
+	);
+	mysql_tquery(VRP_GetDatabase(), query);
+	return true;
+}
+
+// Baú de Itens da Propriedade
+stock bool:VRP_PutItemInPropertyStorage(propId, const itemName[], amount = 1, const metadata[] = "")
+{
+	if (!Iter_Contains(VRP_Properties, propId) || amount <= 0) return false;
+
+	for (new i = 0; i < VRP_PROPERTY_STORAGE_SLOTS; i++)
+	{
+		if (!PropertyStorage[propId][i][pSlotUsed])
+		{
+			PropertyStorage[propId][i][pSlotUsed] = true;
+			format(PropertyStorage[propId][i][pSlotItemName], 32, "%s", itemName);
+			PropertyStorage[propId][i][pSlotAmount] = amount;
+			format(PropertyStorage[propId][i][pSlotMetadata], 128, "%s", metadata);
+
+			new query[384];
+			mysql_format(VRP_GetDatabase(), query, sizeof(query),
+				"INSERT INTO `vrp_property_storage` (`property_id`, `slot`, `item_name`, `amount`, `metadata`) VALUES (%d, %d, '%e', %d, '%e')",
+				PropertyData[propId][propDbID], i, itemName, amount, metadata
+			);
+			mysql_tquery(VRP_GetDatabase(), query);
+
+			CallLocalFunction("VRP_OnPropertyStorageUpdated", "d", propId);
+			return true;
+		}
+	}
+	return false;
+}
+
+stock bool:VRP_TakeItemFromPropertyStorage(playerid, propId, slot, amount = 1)
+{
+	if (!Iter_Contains(VRP_Properties, propId)) return false;
+	if (slot < 0 || slot >= VRP_PROPERTY_STORAGE_SLOTS || !PropertyStorage[propId][slot][pSlotUsed]) return false;
+	if (PropertyStorage[propId][slot][pSlotAmount] < amount) return false;
+
+	if (!VRP_GiveItem(playerid, PropertyStorage[propId][slot][pSlotItemName], amount, PropertyStorage[propId][slot][pSlotMetadata]))
+	{
+		return false; // Inventário do jogador cheio
+	}
+
+	PropertyStorage[propId][slot][pSlotAmount] -= amount;
+	if (PropertyStorage[propId][slot][pSlotAmount] <= 0)
+	{
+		PropertyStorage[propId][slot][pSlotUsed] = false;
+
+		new query[160];
+		mysql_format(VRP_GetDatabase(), query, sizeof(query),
+			"DELETE FROM `vrp_property_storage` WHERE `property_id` = %d AND `slot` = %d",
+			PropertyData[propId][propDbID], slot
+		);
+		mysql_tquery(VRP_GetDatabase(), query);
+	}
+	else
+	{
+		new query[192];
+		mysql_format(VRP_GetDatabase(), query, sizeof(query),
+			"UPDATE `vrp_property_storage` SET `amount` = %d WHERE `property_id` = %d AND `slot` = %d",
+			PropertyStorage[propId][slot][pSlotAmount], PropertyData[propId][propDbID], slot
+		);
+		mysql_tquery(VRP_GetDatabase(), query);
+	}
+
+	CallLocalFunction("VRP_OnPropertyStorageUpdated", "d", propId);
+	return true;
+}
+
+stock bool:VRP_GetPropertyStorageSlot(propId, slot, itemName[], len = sizeof(itemName), &amount = 0, metadata[] = "", metaLen = 128)
+{
+	if (!Iter_Contains(VRP_Properties, propId)) return false;
+    if (slot < 0 || slot >= VRP_PROPERTY_STORAGE_SLOTS || !PropertyStorage[propId][slot][pSlotUsed]) return false;
+    format(itemName, len, "%s", PropertyStorage[propId][slot][pSlotItemName]);
+    amount = PropertyStorage[propId][slot][pSlotAmount];
+    format(metadata, metaLen, "%s", PropertyStorage[propId][slot][pSlotMetadata]);
+    return true;
+}
+
 hook OnGameModeInit()
 {
-	VRP_LoadAllProperties();
-	return 1;
+    VRP_LoadAllProperties();
+    return 1;
 }
