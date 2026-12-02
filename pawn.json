@@ -1,0 +1,17 @@
+{
+	"user": "SeuUsuarioGitHub",
+	"repo": "vision-rp",
+	"entry": "test.pwn",
+	"output": "gamemodes/test.amx",
+	"dependencies": [
+		"pawn-lang/samp-stdlib",
+		"pawn-lang/YSI-Includes@5.x",
+		"pBlueG/SA-MP-MySQL:R41-4",
+		"Y-Less/sscanf:v2.13.2",
+		"Sreyas-Sreelal/samp-bcrypt:0.4.1"
+	],
+	"runtime": {
+		"version": "0.3.7",
+		"mode": "server"
+	}
+}

@@ -1,0 +1,127 @@
+#if defined _vrp_included
+	#endinput
+#endif
+#define _vrp_included
+
+// Bibliotecas Base
+#include <a_samp>
+#include <a_mysql>
+#include <sscanf2>
+#include <samp_bcrypt>
+
+// YSI 5.x Core
+#include <YSI_Coding\y_hooks>
+#include <YSI_Coding\y_inline>
+#include <YSI_Coding\y_timers>
+#include <YSI_Data\y_iterate>
+#include <YSI_Visual\y_commands>
+#include <YSI_Players\y_groups>
+
+// Configurações Padrão (Sobrescritas pelo gamemode antes do #include <vrp>)
+#if !defined VRP_MYSQL_FILE
+	#define VRP_MYSQL_FILE          "mysql.ini"
+#endif
+
+#if !defined VRP_MAX_CHARACTERS
+	#define VRP_MAX_CHARACTERS      (3)
+#endif
+
+#if !defined VRP_AUTOSAVE_INTERVAL
+	#define VRP_AUTOSAVE_INTERVAL   (300000) // 5 minutos em ms
+#endif
+
+#if !defined VRP_STARTING_CASH
+	#define VRP_STARTING_CASH           (500)
+#endif
+
+#if !defined VRP_STARTING_BANK
+	#define VRP_STARTING_BANK           (2500)
+#endif
+
+#if !defined VRP_STATUS_TICK_INTERVAL
+	#define VRP_STATUS_TICK_INTERVAL    (60000) // 1 minuto em ms
+#endif
+
+#if !defined VRP_MAX_INTERACT_POINTS
+	#define VRP_MAX_INTERACT_POINTS     (512)
+#endif
+
+#if !defined VRP_MAX_REGISTERED_ITEMS
+	#define VRP_MAX_REGISTERED_ITEMS    (256)
+#endif
+
+#if !defined VRP_DEFAULT_INV_SLOTS
+	#define VRP_DEFAULT_INV_SLOTS       (25)
+#endif
+
+#if !defined VRP_DEFAULT_INV_WEIGHT
+	#define VRP_DEFAULT_INV_WEIGHT      (30.0)
+#endif
+
+#if !defined VRP_MAX_OWNED_VEHICLES
+	#define VRP_MAX_OWNED_VEHICLES      (500)
+#endif
+
+#if !defined VRP_VEHICLE_TRUNK_SLOTS
+	#define VRP_VEHICLE_TRUNK_SLOTS     (15)
+#endif
+
+#if !defined VRP_FUEL_TICK_INTERVAL
+	#define VRP_FUEL_TICK_INTERVAL      (15000) // 15 segundos em ms
+#endif
+
+#if !defined VRP_MAX_PROPERTIES
+	#define VRP_MAX_PROPERTIES          (300)
+#endif
+
+#if !defined VRP_MAX_FACTIONS
+	#define VRP_MAX_FACTIONS            (32)
+#endif
+
+#if !defined VRP_MAX_FACTION_RANKS
+	#define VRP_MAX_FACTION_RANKS       (10)
+#endif
+
+#if !defined VRP_PAYCHECK_INTERVAL
+	#define VRP_PAYCHECK_INTERVAL       (1800000) // 30 minutos em ms
+#endif
+
+#if !defined VRP_MAX_CRAFT_RECIPES
+	#define VRP_MAX_CRAFT_RECIPES       (128)
+#endif
+
+#if !defined VRP_MAX_RECIPE_INGREDIENTS
+	#define VRP_MAX_RECIPE_INGREDIENTS  (6)
+#endif
+
+#if !defined VRP_MAX_ROBBERY_POINTS
+	#define VRP_MAX_ROBBERY_POINTS      (64)
+#endif
+
+// Fundação (Core)
+#include "core/database.inc"
+#include "core/logs.inc"
+#include "core/account.inc"
+#include "core/character.inc"
+#include "core/metadata.inc"
+
+// Interação, Economia e Inventário
+#include "core/economy.inc"
+#include "core/status.inc"
+#include "core/interact.inc"
+#include "modules/inventory.inc"
+
+// Veículos, Propriedades e Facções
+#include "modules/vehicles.inc"
+#include "modules/properties.inc"
+#include "modules/factions.inc"
+
+// Crafting, Celular e Atividades Ilegais
+#include "modules/crafting.inc"
+#include "modules/phone.inc"
+#include "modules/crime.inc"
+
+// Extensão Opcional: Voice
+#if defined VRP_USE_SAMPVOICE
+	#include "extensions/vrp_voice.inc"
+#endif

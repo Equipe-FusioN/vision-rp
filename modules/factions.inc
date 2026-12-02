@@ -1,0 +1,150 @@
+#if defined _vrp_factions_included
+	#endinput
+#endif
+#define _vrp_factions_included
+
+#include <YSI_Coding\y_hooks>
+
+enum E_VRP_FACTION_DATA
+{
+	bool:facExists,
+	facName[32],
+	facType[16], // ex: "police", "medic", "gang", "job"
+	Group:facGroup,
+	facRankSalary[VRP_MAX_FACTION_RANKS]
+};
+
+static FactionData[VRP_MAX_FACTIONS][E_VRP_FACTION_DATA];
+static PlayerFaction[MAX_PLAYERS];
+static PlayerFactionRank[MAX_PLAYERS];
+static bool:PlayerOnDuty[MAX_PLAYERS];
+
+// Callbacks Headless
+forward VRP_OnPlayerFactionChanged(playerid, factionId, rank);
+forward VRP_OnPlayerDutyChanged(playerid, bool:onDuty);
+forward VRP_OnPlayerPaycheckReceived(playerid, amount);
+
+stock VRP_RegisterFaction(const name[], const type[] = "job")
+{
+	for (new i = 1; i < VRP_MAX_FACTIONS; i++) // 0 = Civil / Desempregado
+	{
+		if (!FactionData[i][facExists])
+		{
+			FactionData[i][facExists] = true;
+			format(FactionData[i][facName], 32, "%s", name);
+			format(FactionData[i][facType], 16, "%s", type);
+			FactionData[i][facGroup] = Group_Create(name);
+			return i;
+		}
+	}
+	return -1;
+}
+
+stock VRP_SetFactionRankSalary(factionId, rank, salary)
+{
+	if (factionId <= 0 || factionId >= VRP_MAX_FACTIONS || !FactionData[factionId][facExists]) return 0;
+	if (rank < 0 || rank >= VRP_MAX_FACTION_RANKS) return 0;
+
+	FactionData[factionId][facRankSalary][rank] = salary;
+	return 1;
+}
+
+stock VRP_GetPlayerFaction(playerid) return PlayerFaction[playerid];
+stock VRP_GetPlayerFactionRank(playerid) return PlayerFactionRank[playerid];
+stock bool:VRP_IsPlayerOnDuty(playerid) return PlayerOnDuty[playerid];
+
+stock bool:VRP_SetPlayerFaction(playerid, factionId, rank = 0)
+{
+	if (!VRP_IsCharacterLoaded(playerid)) return false;
+	if (factionId < 0 || factionId >= VRP_MAX_FACTIONS) return false;
+
+	if (PlayerFaction[playerid] > 0 && FactionData[PlayerFaction[playerid]][facExists])
+	{
+		Group_SetPlayer(FactionData[PlayerFaction[playerid]][facGroup], playerid, false);
+	}
+
+	PlayerFaction[playerid] = factionId;
+	PlayerFactionRank[playerid] = rank;
+	PlayerOnDuty[playerid] = false;
+
+	if (factionId > 0 && FactionData[factionId][facExists])
+	{
+		Group_SetPlayer(FactionData[factionId][facGroup], playerid, true);
+	}
+
+	new query[160];
+	mysql_format(VRP_GetDatabase(), query, sizeof(query),
+		"UPDATE `vrp_characters` SET `faction_id` = %d, `faction_rank` = %d WHERE `id` = %d",
+		factionId, rank, VRP_GetCharacterID(playerid)
+	);
+	mysql_tquery(VRP_GetDatabase(), query);
+
+	CallLocalFunction("VRP_OnPlayerFactionChanged", "ddd", playerid, factionId, rank);
+	return true;
+}
+
+stock VRP_SetPlayerDuty(playerid, bool:onDuty)
+{
+	if (!VRP_IsCharacterLoaded(playerid) || PlayerFaction[playerid] <= 0) return 0;
+	PlayerOnDuty[playerid] = onDuty;
+	CallLocalFunction("VRP_OnPlayerDutyChanged", "db", playerid, onDuty);
+	return 1;
+}
+
+// Timer de Salário Automático
+ptask VRP_PaycheckTask[VRP_PAYCHECK_INTERVAL](playerid)
+{
+	if (!VRP_IsCharacterLoaded(playerid) || !PlayerOnDuty[playerid]) return;
+
+	new facId = PlayerFaction[playerid];
+	new rank = PlayerFactionRank[playerid];
+
+	if (facId > 0 && FactionData[facId][facExists] && rank >= 0 && rank < VRP_MAX_FACTION_RANKS)
+	{
+		new salary = FactionData[facId][facRankSalary][rank];
+		if (salary > 0)
+		{
+			VRP_GiveBank(playerid, salary, "Faction Paycheck");
+			CallLocalFunction("VRP_OnPlayerPaycheckReceived", "dd", playerid, salary);
+		}
+	}
+}
+
+hook VRP_OnCharacterLoaded(playerid, characterId)
+{
+	new query[160];
+	mysql_format(VRP_GetDatabase(), query, sizeof(query),
+		"SELECT `faction_id`, `faction_rank` FROM `vrp_characters` WHERE `id` = %d LIMIT 1",
+		characterId
+	);
+	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnFacLoaded", "d", playerid);
+	return 1;
+}
+
+forward VRP_Internal_OnFacLoaded(playerid);
+public VRP_Internal_OnFacLoaded(playerid)
+{
+	if (!IsPlayerConnected(playerid) || cache_num_rows() == 0) return 0;
+
+	new facId, rank;
+	cache_get_value_name_int(0, "faction_id", facId);
+	cache_get_value_name_int(0, "faction_rank", rank);
+
+	PlayerFaction[playerid] = facId;
+	PlayerFactionRank[playerid] = rank;
+	PlayerOnDuty[playerid] = false;
+
+	if (facId > 0 && facId < VRP_MAX_FACTIONS && FactionData[facId][facExists])
+	{
+		Group_SetPlayer(FactionData[facId][facGroup], playerid, true);
+	}
+	return 1;
+}
+
+hook OnPlayerConnect(playerid)
+{
+	PlayerFaction[playerid] = 0;
+	PlayerFactionRank[playerid] = 0;
+	PlayerOnDuty[playerid] = false;
+	return 1;
+}

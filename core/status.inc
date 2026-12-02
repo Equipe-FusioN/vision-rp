@@ -1,0 +1,95 @@
+#if defined _vrp_status_included
+	#endinput
+#endif
+#define _vrp_status_included
+
+#include <YSI_Coding\y_hooks>
+
+enum E_VRP_STATUS_DATA
+{
+	Float:statHunger,
+	Float:statThirst,
+	Float:statStress
+};
+
+static StatusData[MAX_PLAYERS][E_VRP_STATUS_DATA];
+
+// Callbacks Headless
+forward VRP_OnStatusUpdated(playerid, Float:hunger, Float:thirst, Float:stress);
+forward VRP_OnStatusCritical(playerid, const statusType[]); // "hunger", "thirst" ou "stress"
+
+static stock Float:VRP_Internal_FloatClamp(Float:value, Float:minVal, Float:maxVal)
+{
+	if (value < minVal) return minVal;
+	if (value > maxVal) return maxVal;
+	return value;
+}
+
+// Getters e Setters
+stock Float:VRP_GetHunger(playerid) return StatusData[playerid][statHunger];
+stock Float:VRP_GetThirst(playerid) return StatusData[playerid][statThirst];
+stock Float:VRP_GetStress(playerid) return StatusData[playerid][statStress];
+
+stock VRP_SetHunger(playerid, Float:value)
+{
+	StatusData[playerid][statHunger] = VRP_Internal_FloatClamp(value, 0.0, 100.0);
+	CallLocalFunction("VRP_OnStatusUpdated", "dfff", playerid, StatusData[playerid][statHunger], StatusData[playerid][statThirst], StatusData[playerid][statStress]);
+	if (StatusData[playerid][statHunger] <= 0.0) CallLocalFunction("VRP_OnStatusCritical", "ds", playerid, "hunger");
+}
+
+stock VRP_SetThirst(playerid, Float:value)
+{
+	StatusData[playerid][statThirst] = VRP_Internal_FloatClamp(value, 0.0, 100.0);
+	CallLocalFunction("VRP_OnStatusUpdated", "dfff", playerid, StatusData[playerid][statHunger], StatusData[playerid][statThirst], StatusData[playerid][statStress]);
+	if (StatusData[playerid][statThirst] <= 0.0) CallLocalFunction("VRP_OnStatusCritical", "ds", playerid, "thirst");
+}
+
+stock VRP_SetStress(playerid, Float:value)
+{
+	StatusData[playerid][statStress] = VRP_Internal_FloatClamp(value, 0.0, 100.0);
+	CallLocalFunction("VRP_OnStatusUpdated", "dfff", playerid, StatusData[playerid][statHunger], StatusData[playerid][statThirst], StatusData[playerid][statStress]);
+	if (StatusData[playerid][statStress] >= 100.0) CallLocalFunction("VRP_OnStatusCritical", "ds", playerid, "stress");
+}
+
+ptask VRP_StatusDecayTask[VRP_STATUS_TICK_INTERVAL](playerid)
+{
+	if (!VRP_IsCharacterLoaded(playerid)) return;
+
+	VRP_SetHunger(playerid, StatusData[playerid][statHunger] - 0.5);
+	VRP_SetThirst(playerid, StatusData[playerid][statThirst] - 0.8);
+}
+
+hook VRP_OnCharacterLoaded(playerid, characterId)
+{
+	new query[160];
+	mysql_format(VRP_GetDatabase(), query, sizeof(query),
+		"SELECT `hunger`, `thirst`, `stress` FROM `vrp_characters` WHERE `id` = %d LIMIT 1",
+		characterId
+	);
+	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnStatusLoaded", "d", playerid);
+	return 1;
+}
+
+forward VRP_Internal_OnStatusLoaded(playerid);
+public VRP_Internal_OnStatusLoaded(playerid)
+{
+	if (!IsPlayerConnected(playerid) || cache_num_rows() == 0) return 0;
+
+	cache_get_value_name_float(0, "hunger", StatusData[playerid][statHunger]);
+	cache_get_value_name_float(0, "thirst", StatusData[playerid][statThirst]);
+	cache_get_value_name_float(0, "stress", StatusData[playerid][statStress]);
+
+	CallLocalFunction("VRP_OnStatusUpdated", "dfff", playerid, StatusData[playerid][statHunger], StatusData[playerid][statThirst], StatusData[playerid][statStress]);
+	return 1;
+}
+
+hook VRP_OnCharacterSaved(playerid, characterId)
+{
+	new query[224];
+	mysql_format(VRP_GetDatabase(), query, sizeof(query),
+		"UPDATE `vrp_characters` SET `hunger` = %f, `thirst` = %f, `stress` = %f WHERE `id` = %d",
+		StatusData[playerid][statHunger], StatusData[playerid][statThirst], StatusData[playerid][statStress], characterId
+	);
+	mysql_tquery(VRP_GetDatabase(), query);
+	return 1;
+}
