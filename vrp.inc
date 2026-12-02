@@ -9,6 +9,10 @@
 #include <sscanf2>
 #include <samp_bcrypt>
 
+#if !defined IsValidVehicle
+    native IsValidVehicle(vehicleid);
+#endif
+
 // YSI 5.x Core
 #include <YSI_Coding\y_hooks>
 #include <YSI_Coding\y_inline>
