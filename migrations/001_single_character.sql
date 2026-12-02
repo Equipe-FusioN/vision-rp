@@ -36,4 +36,6 @@ SET c.name = a.username;
 ALTER TABLE vrp_characters
     DROP INDEX idx_account_id,
     ADD UNIQUE KEY uk_character_account (account_id),
-    ADD UNIQUE KEY uk_char_name (name);
+    ADD UNIQUE KEY uk_char_name (name),
+    ADD CONSTRAINT fk_character_account_name FOREIGN KEY (name)
+        REFERENCES vrp_accounts (username) ON UPDATE CASCADE ON DELETE CASCADE;
