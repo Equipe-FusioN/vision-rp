@@ -48,9 +48,9 @@ O VRP foi projetado para ser instalado via **[sampctl](https://github.com/Southc
    ```bash
    sampctl package init
    ```
-3. Instale o **Vision RP** como dependência (substitua `SeuUsuario` pelo dono do repositório):
+3. Instale o **Vision RP** como dependência:
    ```bash
-   sampctl package install SeuUsuario/vision-rp
+   sampctl package install Equipe-FusioN/vision-rp
    ```
 4. Garanta que todos os pacotes foram baixados:
    ```bash
