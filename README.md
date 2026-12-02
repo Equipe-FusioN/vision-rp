@@ -4,7 +4,7 @@
 [![YSI](https://shields.io)](https://github.com)
 [![Licença](https://shields.io)](LICENSE)
 
-O **Vision RP (VRP)** é um framework de Roleplay moderno, modular e **100% Headless** para o **SA-MP tradicional**, construído sobre a biblioteca **YSI 5.x**.
+O **Vision RP (VRP)** é um framework de Roleplay moderno, modular e **100% Headless** para o **SA-MP**, construído sobre a biblioteca **YSI 5.x**.
 
 Inspirado na arquitetura de frameworks modernos, o VRP separa completamente a lógica de negócios, persistência de banco de dados e gerenciamento de estado da camada visual — dando total liberdade para você criar suas próprias interfaces usando TextDraws, Dialogs nativos ou bibliotecas customizadas.
 
