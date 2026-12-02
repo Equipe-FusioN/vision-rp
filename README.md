@@ -17,7 +17,7 @@ Inspirado na arquitetura de frameworks modernos, o VRP separa completamente a l�
 * **Arquitetura 100% Headless:** Zero TextDraws fixas ou dialogs forçados. O VRP entrega funções limpas em inglês (`VRP_...`) e callbacks customizadas (`VRP_On...`), deixando todo o visual (UI/UX) por conta do seu gamemode.
 * **Modularidade com YSI:** Desenvolvido utilizando `y_hooks`, `y_inline`, `y_iterate`, `y_timers`, `y_commands`, `y_groups` e `y_va` para um código desacoplado, limpo e de alta performance.
 * **Sistemas Modernos de Gameplay:**
-  * **Multi-Personagem & Metadados:** Limite configurável de personagens por conta, salvamento periódico automático e metadados dinâmicos (chave-valor) por personagem.
+  * **Conta e personagem 1:1:** Cada conta possui no máximo um personagem; o nome do personagem é o username único da conta. Inclui salvamento periódico automático e metadados dinâmicos (chave-valor) por personagem.
   * **Mensagens & Notificações Headless:** Sistema de notificações estilo Toast (`VRP_Notify`) interceptável por TextDraws (com fallback automático no chat), mensagens por proximidade para RP (`/me`, `/do`, fala local) e canais de grupos/organizações/staff.
   * **Administração & Moderação:** Modo Admin (`AdminDuty`), banimentos temporários ou permanentes, advertências (`Warns`), prisão administrativa (`Admin Jail`) e sistema de reports/chamados.
   * **Inventário por Peso e Slots + Drop:** Limite de peso, empilhamento, metadados únicos por item e suporte a itens jogados no chão.
@@ -83,7 +83,6 @@ pool_size = 2
 #define VRP_MYSQL_FILE          "mysql.ini"
 
 // 2. Configurações do Framework (Sobrescritas opcionais)
-#define VRP_MAX_CHARACTERS      (3)
 #define VRP_DEFAULT_INV_WEIGHT  (30.0)
 #define VRP_DEFAULT_INV_SLOTS   (25)
 #define VRP_BLEEDOUT_TIME_SEC   (300)
@@ -110,6 +109,22 @@ public VRP_OnCharacterLoaded(playerid, characterId)
 
 ---
 
+## Modelo de Conta e Personagem
+
+O VRP utiliza uma relação **1:1**: uma conta possui no máximo um personagem. O `username` da conta é também o nome persistido do personagem e permanece único. O `account_id` e o `character_id` continuam sendo identificadores internos para relacionamentos no banco; o nome não substitui as chaves primárias.
+
+O framework fornece operações headless para o gamemode integrar ao fluxo que desejar:
+
+- `VRP_CheckAccount(playerid, username)` consulta se a conta existe e responde em `VRP_OnAccountChecked`.
+- `VRP_RegisterAccount(playerid, username, password, email)` registra a conta e dispara `VRP_OnAccountRegistered` e `VRP_OnAccountLogged` em caso de sucesso.
+- `VRP_LoginAccount(playerid, username, password)` autentica a conta sem expor o hash bcrypt ao gamemode.
+- Após autenticar, o gamemode pode chamar `VRP_LoadCharacter(playerid)`. Se ainda não houver personagem, o framework dispara `VRP_OnCharacterNotFound`; o gamemode decide se e como solicitar a criação.
+- `VRP_CreateCharacter(playerid, skin, x, y, z, angle)` cria o personagem com o nome da conta. O framework não fornece diálogos, telas, comandos de entrada ou fluxo de spawn.
+
+A API antiga de seleção/listagem de múltiplos personagens foi removida. O ID do personagem continua disponível por `VRP_GetCharacterID` para uso interno e para as relações dos módulos.
+
+---
+
 ## Visão Geral da Arquitetura
 
 ```text
@@ -123,7 +138,7 @@ vision-rp/
 │   ├── messages.inc           # Notificações headless (Toast), chat de proximidade e canais
 │   ├── account.inc            # Autenticação com BCrypt, banimentos e staff (y_groups)
 │   ├── admin.inc              # AdminDuty, bans temporários/permanentes, warns, jail e reports
-│   ├── character.inc          # Multi-personagem e timers de auto-save
+│   ├── character.inc          # Personagem único por conta e timers de auto-save
 │   ├── metadata.inc           # Metadados dinâmicos (Chave-Valor) do personagem
 │   ├── economy.inc            # Carteira, conta bancária, transferências e faturas
 │   ├── status.inc             # Simulação de fome, sede e estresse
