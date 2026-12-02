@@ -122,7 +122,7 @@ stock bool:VRP_RemoveItemFromSlot(playerid, slot, amount = 1)
 {
 	if (!VRP_IsCharacterLoaded(playerid)) return false;
 	if (slot < 0 || slot >= VRP_DEFAULT_INV_SLOTS || !PlayerInventory[playerid][slot][slotUsed]) return false;
-	if (PlayerInventory[playerid][slot][slotAmount] < amount) return false;
+	if (amount <= 0 || PlayerInventory[playerid][slot][slotAmount] < amount) return false;
 
 	PlayerInventory[playerid][slot][slotAmount] -= amount;
 	if (PlayerInventory[playerid][slot][slotAmount] <= 0)
