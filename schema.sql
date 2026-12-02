@@ -41,7 +41,8 @@ CREATE TABLE IF NOT EXISTS `vrp_characters` (
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_char_name` (`name`),
   UNIQUE KEY `uk_character_account` (`account_id`),
-  CONSTRAINT `fk_char_account` FOREIGN KEY (`account_id`) REFERENCES `vrp_accounts` (`id`) ON DELETE CASCADE
+  CONSTRAINT `fk_char_account` FOREIGN KEY (`account_id`) REFERENCES `vrp_accounts` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_character_account_name` FOREIGN KEY (`name`) REFERENCES `vrp_accounts` (`username`) ON UPDATE CASCADE ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS `vrp_character_metadata` (
