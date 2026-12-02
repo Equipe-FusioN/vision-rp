@@ -5,11 +5,11 @@
 
 enum E_VRP_SHOP_DEF
 {
-	bool:shopExists,
-	shopName[32],
-	shopFactionId, // 0 = Pública, > 0 = Restrita a uma facção
-	shopItemCount,
-	shopItemPrice[VRP_MAX_SHOP_ITEMS]
+	bool:sDefExists,
+	sDefName[32],
+	sDefFactionId, // 0 = Pública, > 0 = Restrita a uma facção
+	sDefItemCount,
+	sDefItemPrice[VRP_MAX_SHOP_ITEMS]
 };
 
 static RegisteredShops[VRP_MAX_SHOPS][E_VRP_SHOP_DEF];
@@ -23,12 +23,12 @@ stock VRP_RegisterShop(const shopName[], factionId = 0)
 {
 	for (new i = 0; i < VRP_MAX_SHOPS; i++)
 	{
-		if (!RegisteredShops[i][shopExists])
+		if (!RegisteredShops[i][sDefExists])
 		{
-			RegisteredShops[i][shopExists] = true;
-			format(RegisteredShops[i][shopName], 32, "%s", shopName);
-			RegisteredShops[i][shopFactionId] = factionId;
-			RegisteredShops[i][shopItemCount] = 0;
+			RegisteredShops[i][sDefExists] = true;
+			format(RegisteredShops[i][sDefName], 32, "%s", shopName);
+			RegisteredShops[i][sDefFactionId] = factionId;
+			RegisteredShops[i][sDefItemCount] = 0;
 			return i;
 		}
 	}
@@ -38,32 +38,32 @@ stock VRP_RegisterShop(const shopName[], factionId = 0)
 // Adicionar item ao catálogo de uma loja
 stock bool:VRP_AddShopItem(shopId, const itemName[], price)
 {
-	if (shopId < 0 || shopId >= VRP_MAX_SHOPS || !RegisteredShops[shopId][shopExists]) return false;
+	if (shopId < 0 || shopId >= VRP_MAX_SHOPS || !RegisteredShops[shopId][sDefExists]) return false;
 	if (VRP_GetItemIdByName(itemName) == -1 || price < 0) return false;
 
-	new idx = RegisteredShops[shopId][shopItemCount];
+	new idx = RegisteredShops[shopId][sDefItemCount];
 	if (idx >= VRP_MAX_SHOP_ITEMS) return false;
 
 	format(ShopItemNames[shopId][idx], 32, "%s", itemName);
-	RegisteredShops[shopId][shopItemPrice][idx] = price;
-	RegisteredShops[shopId][shopItemCount]++;
+	RegisteredShops[shopId][sDefItemPrice][idx] = price;
+	RegisteredShops[shopId][sDefItemCount]++;
 	return true;
 }
 
 // Getters para o Gamemode montar a UI (Dialog / TextDraw)
 stock VRP_GetShopItemCount(shopId)
 {
-	if (shopId < 0 || shopId >= VRP_MAX_SHOPS || !RegisteredShops[shopId][shopExists]) return 0;
-	return RegisteredShops[shopId][shopItemCount];
+	if (shopId < 0 || shopId >= VRP_MAX_SHOPS || !RegisteredShops[shopId][sDefExists]) return 0;
+	return RegisteredShops[shopId][sDefItemCount];
 }
 
 stock bool:VRP_GetShopItemData(shopId, slot, itemName[], len = sizeof(itemName), &price = 0)
 {
-	if (shopId < 0 || shopId >= VRP_MAX_SHOPS || !RegisteredShops[shopId][shopExists]) return false;
-	if (slot < 0 || slot >= RegisteredShops[shopId][shopItemCount]) return false;
+	if (shopId < 0 || shopId >= VRP_MAX_SHOPS || !RegisteredShops[shopId][sDefExists]) return false;
+	if (slot < 0 || slot >= RegisteredShops[shopId][sDefItemCount]) return false;
 
 	format(itemName, len, "%s", ShopItemNames[shopId][slot]);
-	price = RegisteredShops[shopId][shopItemPrice][slot];
+	price = RegisteredShops[shopId][sDefItemPrice][slot];
 	return true;
 }
 
@@ -71,16 +71,16 @@ stock bool:VRP_GetShopItemData(shopId, slot, itemName[], len = sizeof(itemName),
 stock VRP_BuyShopItem(playerid, shopId, slot, amount = 1, bool:useBank = false)
 {
 	if (!VRP_IsCharacterLoaded(playerid) || amount <= 0) return 0;
-	if (shopId < 0 || shopId >= VRP_MAX_SHOPS || !RegisteredShops[shopId][shopExists]) return 0;
-	if (slot < 0 || slot >= RegisteredShops[shopId][shopItemCount]) return 0;
+	if (shopId < 0 || shopId >= VRP_MAX_SHOPS || !RegisteredShops[shopId][sDefExists]) return 0;
+	if (slot < 0 || slot >= RegisteredShops[shopId][sDefItemCount]) return 0;
 
-	new reqFaction = RegisteredShops[shopId][shopFactionId];
+	new reqFaction = RegisteredShops[shopId][sDefFactionId];
 	if (reqFaction > 0 && VRP_GetPlayerFaction(playerid) != reqFaction)
 	{
 		return -3;
 	}
 
-	new totalPrice = RegisteredShops[shopId][shopItemPrice][slot] * amount;
+	new totalPrice = RegisteredShops[shopId][sDefItemPrice][slot] * amount;
 
 	if (totalPrice > 0)
 	{

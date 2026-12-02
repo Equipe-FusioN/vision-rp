@@ -7,11 +7,11 @@
 
 enum E_VRP_JOB_DEF
 {
-	bool:jobExists,
-	jobName[32],
-	jobBasePay,
-	jobXpPerTask,
-	jobXpPerLevel
+	bool:jDefExists,
+	jDefName[32],
+	jDefBasePay,
+	jDefXpPerTask,
+	jDefXpPerLevel
 };
 
 enum E_VRP_PLAYER_JOB_STATE
@@ -40,13 +40,13 @@ stock VRP_RegisterJob(const jobName[], basePay = 250, xpPerTask = 10, xpPerLevel
 {
 	for (new i = 1; i < VRP_MAX_JOBS; i++) // 0 = Desempregado
 	{
-		if (!RegisteredJobs[i][jobExists])
+		if (!RegisteredJobs[i][jDefExists])
 		{
-			RegisteredJobs[i][jobExists] = true;
-			format(RegisteredJobs[i][jobName], 32, "%s", jobName);
-			RegisteredJobs[i][jobBasePay] = basePay;
-			RegisteredJobs[i][jobXpPerTask] = xpPerTask;
-			RegisteredJobs[i][jobXpPerLevel] = xpPerLevel;
+			RegisteredJobs[i][jDefExists] = true;
+			format(RegisteredJobs[i][jDefName], 32, "%s", jobName);
+			RegisteredJobs[i][jDefBasePay] = basePay;
+			RegisteredJobs[i][jDefXpPerTask] = xpPerTask;
+			RegisteredJobs[i][jDefXpPerLevel] = xpPerLevel;
 			return i;
 		}
 	}
@@ -57,7 +57,7 @@ stock VRP_GetJobIdByName(const jobName[])
 {
 	for (new i = 1; i < VRP_MAX_JOBS; i++)
 	{
-		if (RegisteredJobs[i][jobExists] && !strcmp(RegisteredJobs[i][jobName], jobName, false))
+		if (RegisteredJobs[i][jDefExists] && !strcmp(RegisteredJobs[i][jDefName], jobName, false))
 		{
 			return i;
 		}
@@ -82,12 +82,75 @@ stock VRP_GetPlayerJobXP(playerid, jobId)
 	return PlayerJobXP[playerid][jobId];
 }
 
+static stock VRP_Internal_SaveJobProgress(playerid, jobId)
+{
+	new query[320];
+	mysql_format(VRP_GetDatabase(), query, sizeof(query),
+		"INSERT INTO `vrp_character_jobs` (`character_id`, `job_name`, `level`, `xp`) VALUES (%d, '%e', %d, %d) ON DUPLICATE KEY UPDATE `level` = %d, `xp` = %d",
+		VRP_GetCharacterID(playerid), RegisteredJobs[jobId][jDefName], VRP_GetPlayerJobLevel(playerid, jobId), PlayerJobXP[playerid][jobId],
+		VRP_GetPlayerJobLevel(playerid, jobId), PlayerJobXP[playerid][jobId]
+	);
+	mysql_tquery(VRP_GetDatabase(), query);
+}
+
+// Encerrar expediente
+stock bool:VRP_EndJobShift(playerid)
+{
+	if (!PlayerJobState[playerid][pJobWorking]) return false;
+
+	new jobId = PlayerJobState[playerid][pJobID];
+	new deliveries = PlayerJobState[playerid][pJobDeliveriesCount];
+
+	PlayerJobState[playerid][pJobWorking] = false;
+	PlayerJobState[playerid][pJobStep] = 0;
+	PlayerJobState[playerid][pJobTotalSteps] = 0;
+	PlayerJobState[playerid][pJobDeliveriesCount] = 0;
+
+	CallLocalFunction("VRP_OnJobShiftEnded", "ddd", playerid, jobId, deliveries);
+	return true;
+}
+
+// Concluir tarefa/entrega, calcular pagamento com bônus de nível e dar XP
+stock bool:VRP_CompleteJobTask(playerid, customBonus = 0)
+{
+	if (!PlayerJobState[playerid][pJobWorking]) return false;
+
+	new jobId = PlayerJobState[playerid][pJobID];
+	new level = VRP_GetPlayerJobLevel(playerid, jobId);
+
+	// Pagamento base + 10% por nível acima do 1 + bônus opcional
+	new Float:multiplier = 1.0 + (float(level - 1) * 0.10);
+	new payout = floatround(float(RegisteredJobs[jobId][jDefBasePay]) * multiplier) + customBonus;
+	new xpGained = RegisteredJobs[jobId][jDefXpPerTask];
+
+	PlayerJobState[playerid][pJobDeliveriesCount]++;
+	PlayerJobXP[playerid][jobId] += xpGained;
+
+	new bool:leveledUp = false;
+	new reqXp = RegisteredJobs[jobId][jDefXpPerLevel] * level;
+	if (PlayerJobXP[playerid][jobId] >= reqXp)
+	{
+		PlayerJobXP[playerid][jobId] -= reqXp;
+		PlayerJobLevel[playerid][jobId] = level + 1;
+		leveledUp = true;
+	}
+
+	if (payout > 0)
+	{
+		VRP_GiveCash(playerid, payout, "Job Payout");
+	}
+
+	VRP_Internal_SaveJobProgress(playerid, jobId);
+	CallLocalFunction("VRP_OnJobTaskCompleted", "ddddb", playerid, jobId, payout, xpGained, leveledUp);
+	return true;
+}
+
 // Definir emprego atual (ex: na Agência de Empregos)
 stock bool:VRP_SetPlayerJob(playerid, jobId)
 {
 	if (!VRP_IsCharacterLoaded(playerid)) return false;
 	if (jobId < 0 || jobId >= VRP_MAX_JOBS) return false;
-	if (jobId > 0 && !RegisteredJobs[jobId][jobExists]) return false;
+	if (jobId > 0 && !RegisteredJobs[jobId][jDefExists]) return false;
 
 	if (PlayerJobState[playerid][pJobWorking])
 	{
@@ -142,69 +205,6 @@ stock bool:VRP_AdvanceJobStep(playerid)
 
 	CallLocalFunction("VRP_OnJobStepUpdated", "dddd", playerid, jobId, PlayerJobState[playerid][pJobStep], PlayerJobState[playerid][pJobTotalSteps]);
 	return true;
-}
-
-// Concluir tarefa/entrega, calcular pagamento com bônus de nível e dar XP
-stock bool:VRP_CompleteJobTask(playerid, customBonus = 0)
-{
-	if (!PlayerJobState[playerid][pJobWorking]) return false;
-
-	new jobId = PlayerJobState[playerid][pJobID];
-	new level = VRP_GetPlayerJobLevel(playerid, jobId);
-
-	// Pagamento base + 10% por nível acima do 1 + bônus opcional
-	new float:multiplier = 1.0 + (float(level - 1) * 0.10);
-	new payout = floatround(float(RegisteredJobs[jobId][jobBasePay]) * multiplier) + customBonus;
-	new xpGained = RegisteredJobs[jobId][jobXpPerTask];
-
-	PlayerJobState[playerid][pJobDeliveriesCount]++;
-	PlayerJobXP[playerid][jobId] += xpGained;
-
-	new bool:leveledUp = false;
-	new reqXp = RegisteredJobs[jobId][jobXpPerLevel] * level;
-	if (PlayerJobXP[playerid][jobId] >= reqXp)
-	{
-		PlayerJobXP[playerid][jobId] -= reqXp;
-		PlayerJobLevel[playerid][jobId] = level + 1;
-		leveledUp = true;
-	}
-
-	if (payout > 0)
-	{
-		VRP_GiveCash(playerid, payout, "Job Payout");
-	}
-
-	VRP_Internal_SaveJobProgress(playerid, jobId);
-	CallLocalFunction("VRP_OnJobTaskCompleted", "ddddb", playerid, jobId, payout, xpGained, leveledUp);
-	return true;
-}
-
-// Encerrar expediente
-stock bool:VRP_EndJobShift(playerid)
-{
-	if (!PlayerJobState[playerid][pJobWorking]) return false;
-
-	new jobId = PlayerJobState[playerid][pJobID];
-	new deliveries = PlayerJobState[playerid][pJobDeliveriesCount];
-
-	PlayerJobState[playerid][pJobWorking] = false;
-	PlayerJobState[playerid][pJobStep] = 0;
-	PlayerJobState[playerid][pJobTotalSteps] = 0;
-	PlayerJobState[playerid][pJobDeliveriesCount] = 0;
-
-	CallLocalFunction("VRP_OnJobShiftEnded", "ddd", playerid, jobId, deliveries);
-	return true;
-}
-
-static stock VRP_Internal_SaveJobProgress(playerid, jobId)
-{
-	new query[320];
-	mysql_format(VRP_GetDatabase(), query, sizeof(query),
-		"INSERT INTO `vrp_character_jobs` (`character_id`, `job_name`, `level`, `xp`) VALUES (%d, '%e', %d, %d) ON DUPLICATE KEY UPDATE `level` = %d, `xp` = %d",
-		VRP_GetCharacterID(playerid), RegisteredJobs[jobId][jobName], VRP_GetPlayerJobLevel(playerid, jobId), PlayerJobXP[playerid][jobId],
-		VRP_GetPlayerJobLevel(playerid, jobId), PlayerJobXP[playerid][jobId]
-	);
-	mysql_tquery(VRP_GetDatabase(), query);
 }
 
 hook VRP_OnCharacterLoaded(playerid, characterId)
