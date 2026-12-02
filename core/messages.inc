@@ -3,17 +3,17 @@
 #endif
 #define _vrp_messages_included
 
-// Tipos padrão de notificação (estilo Toast / FiveM)
+// Tipos padrï¿½o de notificaï¿½ï¿½o (estilo Toast / FiveM)
 #define VRP_NOTIFY_INFO         "info"
 #define VRP_NOTIFY_SUCCESS      "success"
 #define VRP_NOTIFY_WARNING      "warning"
 #define VRP_NOTIFY_ERROR        "error"
 
-// Callback Headless: Se o gamemode retornar 1, o VRP entende que a UI customizada (ex: TextDraw) exibiu a notificação.
-// Se retornar 0 (ou não for implementada), o VRP usa o fallback padrão no chat.
+// Callback Headless: Se o gamemode retornar 1, o VRP entende que a UI customizada (ex: TextDraw) exibiu a notificaï¿½ï¿½o.
+// Se retornar 0 (ou nï¿½o for implementada), o VRP usa o fallback padrï¿½o no chat.
 forward VRP_OnPlayerNotify(playerid, const type[], const message[], durationMs);
 
-// 1. Notificação Headless (com suporte a formatação estilo printf via y_va)
+// 1. Notificaï¿½ï¿½o Headless (com suporte a formataï¿½ï¿½o estilo printf via y_va)
 stock VRP_Notify(playerid, const type[], durationMs = 4000, const fmat[], va_args<>)
 {
 	if (!IsPlayerConnected(playerid)) return 0;
@@ -23,7 +23,7 @@ stock VRP_Notify(playerid, const type[], durationMs = 4000, const fmat[], va_arg
 
 	if (!CallLocalFunction("VRP_OnPlayerNotify", "dssd", playerid, type, text, durationMs))
 	{
-		// Fallback limpo caso o gamemode não tenha UI customizada de notificação
+		// Fallback limpo caso o gamemode nï¿½o tenha UI customizada de notificaï¿½ï¿½o
 		new color = 0xFFFFFFFF;
 		if (!strcmp(type, VRP_NOTIFY_SUCCESS, true)) color = 0x55FF55FF;
 		else if (!strcmp(type, VRP_NOTIFY_ERROR, true)) color = 0xFF5555FF;
@@ -35,7 +35,7 @@ stock VRP_Notify(playerid, const type[], durationMs = 4000, const fmat[], va_arg
 	return 1;
 }
 
-// 2. Mensagem Formatada Direta (estilo SendClientMessageEx do messages.inc clássico)
+// 2. Mensagem Formatada Direta (estilo SendClientMessageEx do messages.inc clï¿½ssico)
 stock VRP_SendMessage(playerid, color, const fmat[], va_args<>)
 {
 	if (!IsPlayerConnected(playerid)) return 0;
@@ -66,7 +66,7 @@ stock VRP_SendProximityMessage(playerid, Float:range, color, const fmat[], va_ar
 	new vw = GetPlayerVirtualWorld(playerid);
 	new interior = GetPlayerInterior(playerid);
 
-	for (new i = 0; i < MAX_PLAYERS; i++)
+	foreach(new i : Player)
 	{
 		if (VRP_IsCharacterLoaded(i) && GetPlayerVirtualWorld(i) == vw && GetPlayerInterior(i) == interior)
 		{
@@ -79,7 +79,7 @@ stock VRP_SendProximityMessage(playerid, Float:range, color, const fmat[], va_ar
 	return 1;
 }
 
-// 5. Mensagem apenas para membros de uma Facção
+// 5. Mensagem apenas para membros de uma Facï¿½ï¿½o
 stock VRP_SendFactionMessage(factionId, color, const fmat[], va_args<>)
 {
 	if (factionId <= 0) return 0;
@@ -87,7 +87,7 @@ stock VRP_SendFactionMessage(factionId, color, const fmat[], va_args<>)
 	new text[144];
 	va_format(text, sizeof(text), fmat, va_start<3>);
 
-	for (new i = 0; i < MAX_PLAYERS; i++)
+	foreach(new i : Player)
 	{
 		if (VRP_IsCharacterLoaded(i) && VRP_GetPlayerFaction(i) == factionId)
 		{
@@ -103,7 +103,7 @@ stock VRP_SendAdminMessage(minAdminLevel = 1, color = 0xFF6347FF, const fmat[], 
 	new text[144];
 	va_format(text, sizeof(text), fmat, va_start<3>);
 
-	for (new i = 0; i < MAX_PLAYERS; i++)
+	foreach(new i : Player)
 	{
 		if (VRP_IsCharacterLoaded(i) && VRP_GetAccountAdminLevel(i) >= minAdminLevel)
 		{

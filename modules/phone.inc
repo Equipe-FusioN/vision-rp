@@ -22,7 +22,7 @@ stock VRP_GetPlayerPhoneNumber(playerid, dest[], len = sizeof(dest))
 stock VRP_GetPlayerByPhoneNumber(const number[])
 {
 	if (number[0] == '\0') return INVALID_PLAYER_ID;
-	for (new i = 0; i < MAX_PLAYERS; i++)
+	foreach(new i : Player)
 	{
 		if (VRP_IsCharacterLoaded(i) && !strcmp(PlayerPhoneNumber[i], number, false))
 		{
@@ -46,7 +46,7 @@ stock VRP_AddPhoneContact(playerid, const contactName[], const contactNumber[])
 	return 1;
 }
 
-// Enviar SMS (salva no histórico e notifica o destinatário se estiver online)
+// Enviar SMS (salva no histï¿½rico e notifica o destinatï¿½rio se estiver online)
 stock bool:VRP_SendPhoneSMS(playerid, const targetNumber[], const message[])
 {
 	if (!VRP_IsCharacterLoaded(playerid) || PlayerPhoneNumber[playerid][0] == '\0') return false;
@@ -104,7 +104,7 @@ stock bool:VRP_HangupPhoneCall(playerid)
 
 hook VRP_OnCharacterLoaded(playerid, characterId)
 {
-	// Gera um número único automático baseado no ID do personagem caso ainda não tenha (ex: 555-0001)
+	// Gera um nï¿½mero ï¿½nico automï¿½tico baseado no ID do personagem caso ainda nï¿½o tenha (ex: 555-0001)
 	format(PlayerPhoneNumber[playerid], 16, "555-%04d", characterId);
 	PlayerInCallWith[playerid] = INVALID_PLAYER_ID;
 	return 1;
