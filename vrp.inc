@@ -26,13 +26,9 @@
 #include <YSI_Players\y_groups>
 #include <YSI_Coding\y_va>
 
-// ConfiguraÁıes Padr„o (Sobrescritas pelo gamemode antes do #include <vrp>)
+// Configura√ß√µes Padr√£o (Sobrescritas pelo gamemode antes do #include <vrp>)
 #if !defined VRP_MYSQL_FILE
 	#define VRP_MYSQL_FILE          "mysql.ini"
-#endif
-
-#if !defined VRP_MAX_CHARACTERS
-	#define VRP_MAX_CHARACTERS      (3)
 #endif
 
 #if !defined VRP_AUTOSAVE_INTERVAL
@@ -112,7 +108,7 @@
 #endif
 
 #if !defined VRP_BLEEDOUT_TIME_SEC
-	#define VRP_BLEEDOUT_TIME_SEC       (300) // 5 minutos para sangrar atÈ morrer
+	#define VRP_BLEEDOUT_TIME_SEC       (300) // 5 minutos para sangrar at√© morrer
 #endif
 
 #if !defined VRP_MAX_SHOPS
@@ -143,7 +139,7 @@
 	#define VRP_PROPERTY_STORAGE_SLOTS  (30)
 #endif
 
-// FundaÁ„o (Core)
+// Funda√ß√£o (Core)
 #include "core/database.inc"
 #include "core/logs.inc"
 #include "core/account.inc"
@@ -171,7 +167,7 @@
 #include "modules/drops.inc"
 #include "modules/appearance.inc"
 
-// Extens„o Opcional: Voice
+// Extens√£o Opcional: Voice
 #if defined VRP_USE_SAMPVOICE
 	#include "extensions/vrp_voice.inc"
 #endif
