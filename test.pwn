@@ -1,5 +1,4 @@
 #define VRP_MYSQL_FILE          "mysql.ini"
-#define VRP_MAX_CHARACTERS      (3)
 
 // Descomente a linha abaixo apenas se tiver <sampvoice> instalado no ambiente de teste
 // #define VRP_USE_SAMPVOICE
@@ -66,10 +65,8 @@ stock VRP_RunCompileCoverage()
 	intVal = VRP_GetCharacterID(playerid);
 	VRP_GetCharacterName(playerid, strBuf, sizeof(strBuf));
 	VRP_GetCharacterLastPos(playerid, fx, fy, fz, fa, interior, vw);
-	VRP_FetchAccountCharacters(playerid);
-	VRP_GetFetchedCharacterInfo(0, intVal, strBuf, sizeof(strBuf), intVal);
-	VRP_CreateCharacter(playerid, "John_Dee", 26, 0.0, 0.0, 3.0, 0.0);
-	VRP_LoadCharacter(playerid, 1);
+	VRP_CreateCharacter(playerid, 26, 0.0, 0.0, 3.0, 0.0);
+	VRP_LoadCharacter(playerid);
 	VRP_SaveCharacter(playerid);
 
 	VRP_SetMetadata(playerid, "test_key", "test_val");
