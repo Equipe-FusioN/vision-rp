@@ -98,6 +98,22 @@
 	#define VRP_MAX_ROBBERY_POINTS      (64)
 #endif
 
+#if !defined VRP_MAX_JOBS
+	#define VRP_MAX_JOBS                (32)
+#endif
+
+#if !defined VRP_BLEEDOUT_TIME_SEC
+	#define VRP_BLEEDOUT_TIME_SEC       (300) // 5 minutos para sangrar até morrer
+#endif
+
+#if !defined VRP_MAX_SHOPS
+	#define VRP_MAX_SHOPS               (64)
+#endif
+
+#if !defined VRP_MAX_SHOP_ITEMS
+	#define VRP_MAX_SHOP_ITEMS          (32)
+#endif
+
 // Fundação (Core)
 #include "core/database.inc"
 #include "core/logs.inc"
@@ -105,21 +121,24 @@
 #include "core/character.inc"
 #include "core/metadata.inc"
 
-// Interação, Economia e Inventário
+// Interação, Economia, Lojas e Inventário
 #include "core/economy.inc"
 #include "core/status.inc"
 #include "core/interact.inc"
 #include "modules/inventory.inc"
+#include "modules/shops.inc"
 
-// Veículos, Propriedades e Facções
+// Veículos, Propriedades, Jobs e Facções
 #include "modules/vehicles.inc"
 #include "modules/properties.inc"
+#include "modules/jobs.inc"
 #include "modules/factions.inc"
 
-// Crafting, Celular e Atividades Ilegais
+// Morte, Crafting, Celular e Atividades Ilegais
 #include "modules/crafting.inc"
 #include "modules/phone.inc"
 #include "modules/crime.inc"
+#include "modules/medical.inc"
 
 // Extensão Opcional: Voice
 #if defined VRP_USE_SAMPVOICE

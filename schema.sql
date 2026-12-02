@@ -143,3 +143,15 @@ CREATE TABLE IF NOT EXISTS `vrp_phone_messages` (
   PRIMARY KEY (`id`),
   KEY `idx_receiver_num` (`receiver_number`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+ALTER TABLE `vrp_characters`
+  ADD COLUMN `job_id` TINYINT UNSIGNED NOT NULL DEFAULT 0;
+
+CREATE TABLE IF NOT EXISTS `vrp_character_jobs` (
+  `character_id` INT UNSIGNED NOT NULL,
+  `job_name` VARCHAR(32) NOT NULL,
+  `level` SMALLINT UNSIGNED NOT NULL DEFAULT 1,
+  `xp` INT UNSIGNED NOT NULL DEFAULT 0,
+  PRIMARY KEY (`character_id`, `job_name`),
+  CONSTRAINT `fk_job_character` FOREIGN KEY (`character_id`) REFERENCES `vrp_characters` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
