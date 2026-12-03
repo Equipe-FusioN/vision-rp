@@ -38,12 +38,15 @@ forward VRP_OnReportClosed(reportId, adminId);
 // Admin Duty
 stock bool:VRP_IsPlayerAdminDuty(playerid)
 {
-	return (VRP_IsAccountLogged(playerid) && PlayerAdminDuty[playerid]);
+	return (VRP_IsAccountLogged(playerid)
+		&& VRP_GetAccountAdminLevel(playerid) > 0
+		&& PlayerAdminDuty[playerid]);
 }
 
 stock bool:VRP_SetPlayerAdminDuty(playerid, bool:onDuty)
 {
-	if (!VRP_IsAccountLogged(playerid) || VRP_GetAccountAdminLevel(playerid) <= 0) return false;
+	if (!VRP_IsAccountLogged(playerid)) return false;
+	if (onDuty && VRP_GetAccountAdminLevel(playerid) <= 0) return false;
 	PlayerAdminDuty[playerid] = onDuty;
 	CallLocalFunction("VRP_OnAdminDutyChanged", "db", playerid, onDuty);
 	return true;
