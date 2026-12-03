@@ -35,7 +35,8 @@ stock VRP_GetPlayerByPhoneNumber(const number[])
 // Agenda de Contatos
 stock VRP_AddPhoneContact(playerid, const contactName[], const contactNumber[])
 {
-	if (!VRP_IsCharacterLoaded(playerid)) return 0;
+	if (!VRP_IsCharacterLoaded(playerid) || !strlen(contactName) || strlen(contactName) >= 32
+		|| !strlen(contactNumber) || strlen(contactNumber) >= 16) return 0;
 
 	new query[256];
 	mysql_format(VRP_GetDatabase(), query, sizeof(query),
@@ -49,9 +50,11 @@ stock VRP_AddPhoneContact(playerid, const contactName[], const contactNumber[])
 // Enviar SMS (salva no hist�rico e notifica o destinat�rio se estiver online)
 stock bool:VRP_SendPhoneSMS(playerid, const targetNumber[], const message[])
 {
-	if (!VRP_IsCharacterLoaded(playerid) || PlayerPhoneNumber[playerid][0] == '\0') return false;
+	if (!VRP_IsCharacterLoaded(playerid) || PlayerPhoneNumber[playerid][0] == '\0'
+		|| !strlen(targetNumber) || strlen(targetNumber) >= 16
+		|| !strlen(message) || strlen(message) >= 256) return false;
 
-	new query[384];
+	new query[768];
 	mysql_format(VRP_GetDatabase(), query, sizeof(query),
 		"INSERT INTO `vrp_phone_messages` (`sender_number`, `receiver_number`, `message`) VALUES ('%e', '%e', '%e')",
 		PlayerPhoneNumber[playerid], targetNumber, message
