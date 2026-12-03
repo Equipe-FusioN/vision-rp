@@ -225,7 +225,7 @@ stock bool:VRP_GiveItemAsync(playerid, const itemName[], amount, const metadata[
 forward VRP_Internal_OnInventoryAsyncGiveSaved(playerid, sessionToken, characterId, slot, requestId, bool:oldUsed, oldItemId, oldAmount, const oldMetadata[]);
 public VRP_Internal_OnInventoryAsyncGiveSaved(playerid, sessionToken, characterId, slot, requestId, bool:oldUsed, oldItemId, oldAmount, const oldMetadata[])
 {
-	new bool:success = (cache_affected_rows() > 0);
+	new bool:success = (cache_errno() == 0);
 	if (VRP_IsPlayerSessionValid(playerid, sessionToken)
 		&& VRP_IsCharacterLoaded(playerid) && VRP_GetCharacterID(playerid) == characterId)
 	{
