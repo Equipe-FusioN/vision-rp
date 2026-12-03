@@ -151,10 +151,10 @@ stock bool:VRP_ReleaseImpoundedVehicle(playerid, vehDbId, fineAmount)
 	mysql_format(VRP_GetDatabase(), query, sizeof(query),
 		"UPDATE `vrp_vehicles` AS v "
 		"INNER JOIN `vrp_characters` AS c ON c.`id` = v.`owner_char_id` "
-		"SET v.`is_impounded` = 0, v.`impound_fine` = 0, c.`bank` = c.`bank` - v.`impound_fine` "
+		"SET v.`is_impounded` = 0, v.`impound_fine` = 0, c.`bank` = c.`bank` - %d "
 		"WHERE v.`id` = %d AND v.`owner_char_id` = %d AND v.`is_impounded` = 1 "
-		"AND v.`impound_fine` = %d AND c.`bank` >= v.`impound_fine`",
-		vehDbId, VRP_GetCharacterID(playerid), fineAmount
+		"AND v.`impound_fine` = %d AND c.`bank` >= %d",
+		fineAmount, vehDbId, VRP_GetCharacterID(playerid), fineAmount, fineAmount
 	);
 	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnVehicleReleased", "ddddd",
 		playerid, vehDbId, VRP_GetPlayerSessionToken(playerid), VRP_GetCharacterID(playerid), fineAmount
