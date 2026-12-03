@@ -135,8 +135,11 @@ stock VRP_ReducePlayerJailTime(playerid, reduceSeconds)
 	new nextSeconds = PlayerPrisonTimeSec[playerid] - reduceSeconds;
 	if (nextSeconds < 0) nextSeconds = 0;
 	PlayerJailMutationPending[playerid] = true;
-	mysql_tquery(VRP_GetDatabase(), sprintf("UPDATE `vrp_characters` SET `jail_time_sec` = %d WHERE `id` = %d",
-		nextSeconds, VRP_GetCharacterID(playerid)), "VRP_Internal_OnJailTimeReduced", "dddd",
+	new query[160];
+	mysql_format(VRP_GetDatabase(), query, sizeof(query),
+		"UPDATE `vrp_characters` SET `jail_time_sec` = %d WHERE `id` = %d",
+		nextSeconds, VRP_GetCharacterID(playerid));
+	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnJailTimeReduced", "dddd",
 		playerid, VRP_GetPlayerSessionToken(playerid), VRP_GetCharacterID(playerid), nextSeconds);
 	return nextSeconds;
 }
