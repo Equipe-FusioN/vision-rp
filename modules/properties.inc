@@ -35,6 +35,7 @@ static PropertyData[VRP_MAX_PROPERTIES][E_VRP_PROPERTY_DATA];
 static PropertyStorage[VRP_MAX_PROPERTIES][VRP_PROPERTY_STORAGE_SLOTS][E_VRP_PROP_STORAGE_SLOT];
 static bool:PropertyStorageLoaded[VRP_MAX_PROPERTIES];
 static bool:VRP_PropertiesLoaded;
+static PropertyLoadToken;
 new Iterator:VRP_Properties<VRP_MAX_PROPERTIES>;
 
 forward VRP_OnPropertyStorageLoaded(propId);
@@ -60,12 +61,25 @@ forward VRP_OnPropertyStorageUpdated(propId);
 stock VRP_LoadAllProperties()
 {
 	VRP_PropertiesLoaded = false;
-	mysql_tquery(VRP_GetDatabase(), "SELECT * FROM `vrp_properties`", "VRP_Internal_OnPropsLoaded");
+	PropertyLoadToken++;
+	if (PropertyLoadToken <= 0) PropertyLoadToken = 1;
+
+	for (new i = 0; i < VRP_MAX_PROPERTIES; i++)
+	{
+		if (Iter_Contains(VRP_Properties, i)) Iter_Remove(VRP_Properties, i);
+		PropertyStorageLoaded[i] = false;
+		for (new slot = 0; slot < VRP_PROPERTY_STORAGE_SLOTS; slot++)
+		{
+			PropertyStorage[i][slot][pSlotUsed] = false;
+		}
+	}
+	mysql_tquery(VRP_GetDatabase(), "SELECT * FROM `vrp_properties`", "VRP_Internal_OnPropsLoaded", "d", PropertyLoadToken);
 }
 
-forward VRP_Internal_OnPropsLoaded();
-public VRP_Internal_OnPropsLoaded()
+forward VRP_Internal_OnPropsLoaded(loadToken);
+public VRP_Internal_OnPropsLoaded(loadToken)
 {
+	if (loadToken != PropertyLoadToken) return 0;
 	new rows = cache_num_rows();
 	for (new i = 0; i < rows && i < VRP_MAX_PROPERTIES; i++)
 	{
@@ -94,16 +108,20 @@ public VRP_Internal_OnPropsLoaded()
 			"SELECT `slot`, `item_name`, `amount`, `metadata` FROM `vrp_property_storage` WHERE `property_id` = %d",
 			PropertyData[i][propDbID]
 		);
-		mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnPropStorageLoad", "d", i);
+		mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnPropStorageLoad", "ddd",
+			i, loadToken, PropertyData[i][propDbID]);
 	}
 	VRP_PropertiesLoaded = true;
 	CallLocalFunction("VRP_OnPropertiesLoaded", "d", rows);
 	return 1;
 }
 
-forward VRP_Internal_OnPropStorageLoad(propId);
-public VRP_Internal_OnPropStorageLoad(propId)
+forward VRP_Internal_OnPropStorageLoad(propId, loadToken, propertyDbId);
+public VRP_Internal_OnPropStorageLoad(propId, loadToken, propertyDbId)
 {
+	if (loadToken != PropertyLoadToken || propId < 0 || propId >= VRP_MAX_PROPERTIES
+		|| !Iter_Contains(VRP_Properties, propId)
+		|| PropertyData[propId][propDbID] != propertyDbId) return 0;
 	new rows = cache_num_rows();
 	for (new i = 0; i < rows; i++)
 	{
