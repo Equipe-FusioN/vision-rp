@@ -143,20 +143,68 @@ stock bool:VRP_ExitProperty(playerid, propId)
 
 stock bool:VRP_BuyProperty(playerid, propId)
 {
-	if (!VRP_IsCharacterLoaded(playerid) || !Iter_Contains(VRP_Properties, propId) || PropertyData[propId][propOwnerCharID] != 0) return false;
-	if (!VRP_TakeBank(playerid, PropertyData[propId][propPrice], "Property Purchase")) return false;
+	if (!VRP_IsEconomyLoaded(playerid) || !Iter_Contains(VRP_Properties, propId)
+		|| PropertyData[propId][propOwnerCharID] != 0) return false;
 
-	PropertyData[propId][propOwnerCharID] = VRP_GetCharacterID(playerid);
-
-	new query[160];
+	new query[384];
 	mysql_format(VRP_GetDatabase(), query, sizeof(query),
-		"UPDATE `vrp_properties` SET `owner_char_id` = %d WHERE `id` = %d",
-		PropertyData[propId][propOwnerCharID], PropertyData[propId][propDbID]
+		"UPDATE `vrp_properties` AS p "
+		"INNER JOIN `vrp_characters` AS c ON c.`id` = %d "
+		"SET p.`owner_char_id` = c.`id`, c.`bank` = c.`bank` - p.`price` "
+		"WHERE p.`id` = %d AND p.`owner_char_id` = 0 AND c.`bank` >= p.`price`",
+		VRP_GetCharacterID(playerid), PropertyData[propId][propDbID]
+	);
+	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnPropertyBuyUpdated", "dddd",
+		playerid, propId, VRP_GetPlayerSessionToken(playerid), VRP_GetCharacterID(playerid)
+	);
+	return true;
+}
+
+forward VRP_Internal_OnPropertyBuyUpdated(playerid, propId, sessionToken, characterId);
+public VRP_Internal_OnPropertyBuyUpdated(playerid, propId, sessionToken, characterId)
+{
+	if (cache_affected_rows() <= 0) return 0;
+	if (propId < 0 || propId >= VRP_MAX_PROPERTIES || !Iter_Contains(VRP_Properties, propId)) return 0;
+
+	new query[192];
+	mysql_format(VRP_GetDatabase(), query, sizeof(query),
+		"SELECT p.`price`, c.`bank` FROM `vrp_properties` AS p "
+		"INNER JOIN `vrp_characters` AS c ON c.`id` = p.`owner_char_id` "
+		"WHERE p.`id` = %d AND p.`owner_char_id` = %d LIMIT 1",
+		PropertyData[propId][propDbID], characterId
+	);
+	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnPropertyBuyFetched", "dddd",
+		playerid, propId, sessionToken, characterId
+	);
+	return 1;
+}
+
+forward VRP_Internal_OnPropertyBuyFetched(playerid, propId, sessionToken, characterId);
+public VRP_Internal_OnPropertyBuyFetched(playerid, propId, sessionToken, characterId)
+{
+	if (cache_num_rows() == 0 || propId < 0 || propId >= VRP_MAX_PROPERTIES) return 0;
+
+	new price, newBank;
+	cache_get_value_name_int(0, "price", price);
+	cache_get_value_name_int(0, "bank", newBank);
+	PropertyData[propId][propOwnerCharID] = characterId;
+
+	new query[256];
+	mysql_format(VRP_GetDatabase(), query, sizeof(query),
+		"INSERT INTO `vrp_bank_transactions` (`character_id`, `type`, `amount`, `description`) "
+		"VALUES (%d, 'debit', %d, 'Property Purchase')",
+		characterId, price
 	);
 	mysql_tquery(VRP_GetDatabase(), query);
 
+	if (!VRP_IsPlayerSessionValid(playerid, sessionToken)
+		|| !VRP_IsCharacterLoaded(playerid)
+		|| VRP_GetCharacterID(playerid) != characterId
+		|| !VRP_IsEconomyLoaded(playerid)) return 1;
+
+	VRP_ApplyBankBalanceUpdate(playerid, newBank, "Property Purchase");
 	CallLocalFunction("VRP_OnPropertyPurchased", "dd", playerid, propId);
-	return true;
+	return 1;
 }
 
 stock bool:VRP_TogglePropertyLock(playerid, propId)
