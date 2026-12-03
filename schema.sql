@@ -293,3 +293,56 @@ CREATE TABLE IF NOT EXISTS `vrp_logs` (
   PRIMARY KEY (`id`),
   KEY `idx_category` (`category`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- ============================================================================
+-- 8. Operações atômicas do framework
+-- ============================================================================
+-- Conclui uma tarefa de emprego em uma única transação: XP/nível e pagamento
+-- são confirmados juntos ou revertidos juntos. Recriar a rotina permite que
+-- instalações limpas recebam sempre a definição vigente.
+DROP PROCEDURE IF EXISTS `vrp_complete_job_task`;
+DELIMITER $$
+CREATE PROCEDURE `vrp_complete_job_task`(
+  IN p_character_id INT UNSIGNED,
+  IN p_job_name VARCHAR(32),
+  IN p_level SMALLINT UNSIGNED,
+  IN p_xp INT UNSIGNED,
+  IN p_payout INT UNSIGNED
+)
+proc: BEGIN
+  DECLARE v_character_id INT UNSIGNED DEFAULT NULL;
+  DECLARE EXIT HANDLER FOR SQLEXCEPTION
+  BEGIN
+    ROLLBACK;
+    SELECT 0 AS success;
+  END;
+
+  START TRANSACTION;
+
+  SELECT `id` INTO v_character_id
+    FROM `vrp_characters`
+    WHERE `id` = p_character_id
+    FOR UPDATE;
+
+  IF v_character_id IS NULL THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Character not found';
+  END IF;
+
+  IF p_payout > 0 THEN
+    UPDATE `vrp_characters`
+      SET `cash` = `cash` + p_payout
+      WHERE `id` = p_character_id
+        AND `cash` <= 2147483647 - p_payout;
+    IF ROW_COUNT() = 0 THEN
+      SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Cash balance limit reached';
+    END IF;
+  END IF;
+
+  INSERT INTO `vrp_character_jobs` (`character_id`, `job_name`, `level`, `xp`)
+    VALUES (p_character_id, p_job_name, p_level, p_xp)
+    ON DUPLICATE KEY UPDATE `level` = p_level, `xp` = p_xp;
+
+  COMMIT;
+  SELECT 1 AS success;
+END$$
+DELIMITER ;
