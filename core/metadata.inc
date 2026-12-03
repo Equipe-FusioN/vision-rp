@@ -95,7 +95,7 @@ stock VRP_GetMetadataInt(playerid, const key[], defaultValue = 0)
 
 static stock VRP_Internal_SaveMetaKey(playerid, const key[], const value[])
 {
-	new query[384];
+	new query[896];
 	mysql_format(VRP_GetDatabase(), query, sizeof(query),
 		"INSERT INTO `vrp_character_metadata` (`character_id`, `meta_key`, `meta_value`) VALUES (%d, '%e', '%e') ON DUPLICATE KEY UPDATE `meta_value` = '%e'",
 		VRP_GetCharacterID(playerid), key, value, value
