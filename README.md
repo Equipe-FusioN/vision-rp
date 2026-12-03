@@ -58,10 +58,6 @@ O VRP foi projetado para ser instalado via **[sampctl](https://github.com/Southc
 5. Importe o arquivo `schema.sql` presente na raiz deste repositório no seu banco de dados MySQL.
 
 
-### Atualização de bancos existentes
-
-Em instalações novas, importe o `schema.sql` atualizado. Em bancos já utilizados por versões anteriores, faça backup e execute uma única vez `migrations/001_single_character.sql` após aplicar o schema antigo. A migração interrompe se encontrar uma conta com mais de um personagem; nesses casos, escolha manualmente qual registro será mantido e trate os dados relacionados antes de executar novamente. Ela não apaga nem mescla personagens automaticamente.
-
 ---
 
 ## Início Rápido
