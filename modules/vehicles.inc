@@ -20,7 +20,8 @@ enum E_VRP_VEHICLE_DATA
 	Float:vehFuel,
 	vehMods[VRP_MAX_VEHICLE_MODS],
 	bool:vehLocked,
-	bool:vehSpawned
+	bool:vehSpawned,
+	bool:vehTrunkLoaded
 };
 
 enum E_VRP_TRUNK_SLOT
@@ -43,6 +44,7 @@ forward VRP_OnVehicleSpawned(vrpVehId, gameVehId);
 forward VRP_OnVehicleDespawned(vrpVehId);
 forward VRP_OnVehicleLockChanged(vrpVehId, bool:locked);
 forward VRP_OnVehicleFuelUpdated(vrpVehId, gameVehId, Float:fuel);
+forward VRP_OnVehicleTrunkLoaded(vrpVehId, gameVehId);
 
 // Getters e Helpers
 stock VRP_GetVehicleSlotByGameID(gameVehId)
@@ -108,6 +110,53 @@ stock bool:VRP_HasVehicleKey(playerid, vrpVehId)
 		}
 	}
 	return false;
+}
+
+stock bool:VRP_IsVehicleTrunkLoaded(vrpVehId)
+{
+	return (Iter_Contains(VRP_SpawnedVehicles, vrpVehId) && VehicleData[vrpVehId][vehTrunkLoaded]);
+}
+
+stock bool:VRP_GetVehicleTrunkSlot(vrpVehId, slot, itemName[], len = sizeof(itemName), &amount = 0, metadata[] = "", metaLen = 128)
+{
+	if (!VRP_IsVehicleTrunkLoaded(vrpVehId)
+		|| slot < 0 || slot >= VRP_VEHICLE_TRUNK_SLOTS
+		|| !VehicleTrunk[vrpVehId][slot][tSlotUsed]) return false;
+
+	format(itemName, len, "%s", VehicleTrunk[vrpVehId][slot][tSlotItemName]);
+	amount = VehicleTrunk[vrpVehId][slot][tSlotAmount];
+	format(metadata, metaLen, "%s", VehicleTrunk[vrpVehId][slot][tSlotMetadata]);
+	return true;
+}
+
+stock bool:VRP_TakeItemFromTrunk(vrpVehId, slot, amount = 1)
+{
+	if (!VRP_IsVehicleTrunkLoaded(vrpVehId)
+		|| slot < 0 || slot >= VRP_VEHICLE_TRUNK_SLOTS
+		|| !VehicleTrunk[vrpVehId][slot][tSlotUsed]
+		|| amount <= 0 || VehicleTrunk[vrpVehId][slot][tSlotAmount] < amount) return false;
+
+	VehicleTrunk[vrpVehId][slot][tSlotAmount] -= amount;
+	if (VehicleTrunk[vrpVehId][slot][tSlotAmount] <= 0)
+	{
+		VehicleTrunk[vrpVehId][slot][tSlotUsed] = false;
+		new query[160];
+		mysql_format(VRP_GetDatabase(), query, sizeof(query),
+			"DELETE FROM `vrp_vehicle_trunks` WHERE `vehicle_id` = %d AND `slot` = %d",
+			VehicleData[vrpVehId][vehDbID], slot
+		);
+		mysql_tquery(VRP_GetDatabase(), query);
+	}
+	else
+	{
+		new query[192];
+		mysql_format(VRP_GetDatabase(), query, sizeof(query),
+			"UPDATE `vrp_vehicle_trunks` SET `amount` = %d WHERE `vehicle_id` = %d AND `slot` = %d",
+			VehicleTrunk[vrpVehId][slot][tSlotAmount], VehicleData[vrpVehId][vehDbID], slot
+		);
+		mysql_tquery(VRP_GetDatabase(), query);
+	}
+	return true;
 }
 
 // Criar novo veículo no banco
@@ -236,6 +285,7 @@ public VRP_Internal_OnVehFetch(slot, Float:x, Float:y, Float:z, Float:a)
 	{
 		VehicleTrunk[slot][t][tSlotUsed] = false;
 	}
+	VehicleData[slot][vehTrunkLoaded] = false;
 	Iter_Add(VRP_SpawnedVehicles, slot);
 
 	new engine, lights, alarm, doors, bonnet, boot, objective;
@@ -277,6 +327,8 @@ public VRP_Internal_OnTrunkLoaded(slot, loadToken, vehDbId)
 			cache_get_value_name(i, "metadata", VehicleTrunk[slot][tSlot][tSlotMetadata], 128);
 		}
 	}
+	VehicleData[slot][vehTrunkLoaded] = true;
+	CallLocalFunction("VRP_OnVehicleTrunkLoaded", "dd", slot, VehicleData[slot][vehGameID]);
 	return 1;
 }
 
@@ -337,7 +389,7 @@ stock bool:VRP_ToggleVehicleLock(vrpVehId)
 // Porta-Malas API
 stock bool:VRP_PutItemInTrunk(vrpVehId, const itemName[], amount = 1, const metadata[] = "")
 {
-	if (!Iter_Contains(VRP_SpawnedVehicles, vrpVehId) || amount <= 0
+	if (!VRP_IsVehicleTrunkLoaded(vrpVehId) || amount <= 0
 		|| VRP_GetItemIdByName(itemName) == -1 || strlen(itemName) >= 32
 		|| strlen(metadata) >= 128) return false;
 
