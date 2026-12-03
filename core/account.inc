@@ -120,7 +120,9 @@ stock VRP_RegisterAccount(playerid, const username[], const password[], const em
 {
 	if (!IsPlayerConnected(playerid) || AccountData[playerid][accPending]
 		|| AccountData[playerid][accLogged]) return 0;
-	if (strlen(username) < 1 || strlen(username) >= MAX_PLAYER_NAME || strlen(password) < 1) return 0;
+	if (strlen(username) < 1 || strlen(username) >= MAX_PLAYER_NAME
+		|| strlen(password) < 1 || strlen(password) > 72
+		|| strlen(email) >= 128) return 0;
 
 	format(AccountData[playerid][accUsername], MAX_PLAYER_NAME, "%s", username);
 	AccountData[playerid][accPending] = true;
@@ -140,7 +142,7 @@ public VRP_Internal_OnPasswordHashed(playerid, sessionToken, const email[])
 	new hash[BCRYPT_HASH_LENGTH];
 	bcrypt_get_hash(hash);
 
-	new query[384];
+	new query[768];
 	mysql_format(VRP_GetDatabase(), query, sizeof(query),
 		"INSERT INTO vrp_accounts (username, password_hash, email) VALUES ('%e', '%e', '%e')",
 		AccountData[playerid][accUsername], hash, email
@@ -180,7 +182,8 @@ stock VRP_LoginAccount(playerid, const username[], const password[])
 {
 	if (!IsPlayerConnected(playerid) || AccountData[playerid][accPending]
 		|| AccountData[playerid][accLogged]) return 0;
-	if (strlen(username) < 1 || strlen(username) >= MAX_PLAYER_NAME || strlen(password) < 1) return 0;
+	if (strlen(username) < 1 || strlen(username) >= MAX_PLAYER_NAME
+		|| strlen(password) < 1 || strlen(password) > 72) return 0;
 
 	AccountData[playerid][accPending] = true;
 	new query[320];
