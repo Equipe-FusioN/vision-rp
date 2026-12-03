@@ -400,7 +400,8 @@ stock bool:VRP_PutItemInPropertyStorage(playerid, propId, const itemName[], amou
 
 stock bool:VRP_TakeItemFromPropertyStorage(playerid, propId, slot, amount = 1)
 {
-	if (!VRP_IsCharacterLoaded(playerid) || !Iter_Contains(VRP_Properties, propId)) return false;
+	if (!VRP_IsCharacterLoaded(playerid) || !VRP_ArePropertiesLoaded()
+		|| !Iter_Contains(VRP_Properties, propId)) return false;
 	if (PropertyData[propId][propOwnerCharID] != VRP_GetCharacterID(playerid)) return false;
 	if (slot < 0 || slot >= VRP_PROPERTY_STORAGE_SLOTS || !PropertyStorage[propId][slot][pSlotUsed]) return false;
 	if (amount <= 0 || PropertyStorage[propId][slot][pSlotAmount] < amount) return false;
