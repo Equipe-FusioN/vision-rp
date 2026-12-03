@@ -164,18 +164,26 @@ public VRP_Internal_OnJobTaskSettled(playerid, sessionToken, characterId, jobId)
 
 	// O resultado pertence ao character_id capturado, mesmo se a sessão do
 	// jogador mudou enquanto a transação estava em andamento.
-	if (success && VRP_IsCharacterLoaded(playerid) && VRP_GetCharacterID(playerid) == characterId)
+	if (VRP_IsCharacterLoaded(playerid) && VRP_GetCharacterID(playerid) == characterId)
 	{
-		PlayerJobLevel[playerid][jobId] = PlayerJobPendingNewLevel[playerid];
-		PlayerJobXP[playerid][jobId] = PlayerJobPendingNewXP[playerid];
-		PlayerJobState[playerid][pJobDeliveriesCount]++;
-		if (PlayerJobPendingPayout[playerid] > 0 && VRP_IsEconomyLoaded(playerid))
+		if (success)
 		{
-			new refresh[160];
-			mysql_format(VRP_GetDatabase(), refresh, sizeof(refresh),
-				"SELECT `cash` FROM `vrp_characters` WHERE `id` = %d LIMIT 1", characterId);
-			mysql_tquery(VRP_GetDatabase(), refresh, "VRP_Internal_OnJobPayoutCacheRefresh", "ddd",
-				playerid, VRP_GetPlayerSessionToken(playerid), characterId);
+			PlayerJobLevel[playerid][jobId] = PlayerJobPendingNewLevel[playerid];
+			PlayerJobXP[playerid][jobId] = PlayerJobPendingNewXP[playerid];
+			PlayerJobState[playerid][pJobDeliveriesCount]++;
+			if (PlayerJobPendingPayout[playerid] > 0 && VRP_IsEconomyLoaded(playerid))
+			{
+				new refresh[160];
+				mysql_format(VRP_GetDatabase(), refresh, sizeof(refresh),
+					"SELECT `cash` FROM `vrp_characters` WHERE `id` = %d LIMIT 1", characterId);
+				mysql_tquery(VRP_GetDatabase(), refresh, "VRP_Internal_OnJobPayoutCacheRefresh", "ddd",
+					playerid, VRP_GetPlayerSessionToken(playerid), characterId);
+			}
+		}
+		else if (PlayerJobState[playerid][pJobWorking])
+		{
+			// Mantém a última etapa para que o gamemode possa tentar concluir novamente.
+			PlayerJobState[playerid][pJobStep] = PlayerJobState[playerid][pJobTotalSteps];
 		}
 	}
 	PlayerJobTaskPending[playerid] = false;
@@ -249,7 +257,7 @@ stock bool:VRP_CompleteJobTask(playerid, customBonus = 0)
 // Definir emprego atual (ex: na Agência de Empregos)
 stock bool:VRP_SetPlayerJob(playerid, jobId)
 {
-	if (!VRP_IsPlayerJobsLoaded(playerid) || PlayerJobChangePending[playerid]) return false;
+	if (!VRP_IsPlayerJobsLoaded(playerid) || PlayerJobChangePending[playerid] || PlayerJobTaskPending[playerid]) return false;
 	if (jobId < 0 || jobId >= VRP_MAX_JOBS) return false;
 	if (jobId > 0 && !RegisteredJobs[jobId][jDefExists]) return false;
 
