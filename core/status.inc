@@ -33,9 +33,23 @@ static stock Float:VRP_Internal_FloatClamp(Float:value, Float:minVal, Float:maxV
 }
 
 // Getters e Setters
-stock Float:VRP_GetHunger(playerid) return StatusData[playerid][statHunger];
-stock Float:VRP_GetThirst(playerid) return StatusData[playerid][statThirst];
-stock Float:VRP_GetStress(playerid) return StatusData[playerid][statStress];
+stock Float:VRP_GetHunger(playerid)
+{
+	if (!VRP_IsStatusLoaded(playerid)) return 0.0;
+	return StatusData[playerid][statHunger];
+}
+
+stock Float:VRP_GetThirst(playerid)
+{
+	if (!VRP_IsStatusLoaded(playerid)) return 0.0;
+	return StatusData[playerid][statThirst];
+}
+
+stock Float:VRP_GetStress(playerid)
+{
+	if (!VRP_IsStatusLoaded(playerid)) return 0.0;
+	return StatusData[playerid][statStress];
+}
 
 stock VRP_SetHunger(playerid, Float:value)
 {
