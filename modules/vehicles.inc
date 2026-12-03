@@ -34,6 +34,7 @@ enum E_VRP_TRUNK_SLOT
 
 static VehicleData[VRP_MAX_OWNED_VEHICLES][E_VRP_VEHICLE_DATA];
 static bool:VehicleSlotPending[VRP_MAX_OWNED_VEHICLES];
+static bool:VehicleTrunkMutationPending[VRP_MAX_OWNED_VEHICLES];
 static VehicleTrunk[VRP_MAX_OWNED_VEHICLES][VRP_VEHICLE_TRUNK_SLOTS][E_VRP_TRUNK_SLOT];
 new Iterator:VRP_SpawnedVehicles<VRP_MAX_OWNED_VEHICLES>;
 
@@ -131,31 +132,31 @@ stock bool:VRP_GetVehicleTrunkSlot(vrpVehId, slot, itemName[], len = sizeof(item
 
 stock bool:VRP_TakeItemFromTrunk(vrpVehId, slot, amount = 1)
 {
-	if (!VRP_IsVehicleTrunkLoaded(vrpVehId)
+	if (!VRP_IsVehicleTrunkLoaded(vrpVehId) || VehicleTrunkMutationPending[vrpVehId]
 		|| slot < 0 || slot >= VRP_VEHICLE_TRUNK_SLOTS
 		|| !VehicleTrunk[vrpVehId][slot][tSlotUsed]
 		|| amount <= 0 || VehicleTrunk[vrpVehId][slot][tSlotAmount] < amount) return false;
 
+	new oldAmount = VehicleTrunk[vrpVehId][slot][tSlotAmount];
+	new itemName[32], metadata[128];
+	format(itemName, sizeof(itemName), "%s", VehicleTrunk[vrpVehId][slot][tSlotItemName]);
+	format(metadata, sizeof(metadata), "%s", VehicleTrunk[vrpVehId][slot][tSlotMetadata]);
 	VehicleTrunk[vrpVehId][slot][tSlotAmount] -= amount;
 	if (VehicleTrunk[vrpVehId][slot][tSlotAmount] <= 0)
-	{
 		VehicleTrunk[vrpVehId][slot][tSlotUsed] = false;
-		new query[160];
+
+	new query[192];
+	if (!VehicleTrunk[vrpVehId][slot][tSlotUsed])
 		mysql_format(VRP_GetDatabase(), query, sizeof(query),
 			"DELETE FROM `vrp_vehicle_trunks` WHERE `vehicle_id` = %d AND `slot` = %d",
-			VehicleData[vrpVehId][vehDbID], slot
-		);
-		mysql_tquery(VRP_GetDatabase(), query);
-	}
+			VehicleData[vrpVehId][vehDbID], slot);
 	else
-	{
-		new query[192];
 		mysql_format(VRP_GetDatabase(), query, sizeof(query),
 			"UPDATE `vrp_vehicle_trunks` SET `amount` = %d WHERE `vehicle_id` = %d AND `slot` = %d",
-			VehicleTrunk[vrpVehId][slot][tSlotAmount], VehicleData[vrpVehId][vehDbID], slot
-		);
-		mysql_tquery(VRP_GetDatabase(), query);
-	}
+			VehicleTrunk[vrpVehId][slot][tSlotAmount], VehicleData[vrpVehId][vehDbID], slot);
+	VehicleTrunkMutationPending[vrpVehId] = true;
+	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnTrunkMutationSaved", "ddddss",
+		VehicleData[vrpVehId][vehDbID], slot, oldAmount, amount, itemName, metadata);
 	return true;
 }
 
@@ -389,10 +390,35 @@ stock bool:VRP_ToggleVehicleLock(vrpVehId)
 	return true;
 }
 
+forward VRP_Internal_OnTrunkMutationSaved(vehicleDbId, slot, oldAmount, removedAmount, const itemName[], const metadata[]);
+public VRP_Internal_OnTrunkMutationSaved(vehicleDbId, slot, oldAmount, removedAmount, const itemName[], const metadata[])
+{
+	new bool:success = (cache_errno() == 0);
+	foreach (new i : VRP_SpawnedVehicles)
+	{
+		if (VehicleData[i][vehDbID] != vehicleDbId) continue;
+		VehicleTrunkMutationPending[i] = false;
+		if (!success && slot >= 0 && slot < VRP_VEHICLE_TRUNK_SLOTS)
+		{
+			if (oldAmount == 0)
+				VehicleTrunk[i][slot][tSlotUsed] = false;
+			else
+			{
+				VehicleTrunk[i][slot][tSlotUsed] = true;
+				format(VehicleTrunk[i][slot][tSlotItemName], 32, "%s", itemName);
+				VehicleTrunk[i][slot][tSlotAmount] = oldAmount;
+				format(VehicleTrunk[i][slot][tSlotMetadata], 128, "%s", metadata);
+			}
+		}
+		return success;
+	}
+	return success;
+}
+
 // Porta-Malas API
 stock bool:VRP_PutItemInTrunk(vrpVehId, const itemName[], amount = 1, const metadata[] = "")
 {
-	if (!VRP_IsVehicleTrunkLoaded(vrpVehId) || amount <= 0
+	if (!VRP_IsVehicleTrunkLoaded(vrpVehId) || VehicleTrunkMutationPending[vrpVehId] || amount <= 0
 		|| VRP_GetItemIdByName(itemName) == -1 || strlen(itemName) >= 32
 		|| strlen(metadata) >= 128) return false;
 
@@ -408,7 +434,9 @@ stock bool:VRP_PutItemInTrunk(vrpVehId, const itemName[], amount = 1, const meta
             mysql_format(VRP_GetDatabase(), query, sizeof(query),
                 "INSERT INTO vrp_vehicle_trunks (vehicle_id, slot, item_name, amount, metadata) VALUES (%d, %d, '%e', %d, '%e')",
             VehicleData[vrpVehId][vehDbID], i, itemName, amount, metadata);
-            mysql_tquery(VRP_GetDatabase(), query);
+            VehicleTrunkMutationPending[vrpVehId] = true;
+            mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnTrunkMutationSaved", "ddddss",
+                VehicleData[vrpVehId][vehDbID], i, 0, 0, itemName, metadata);
             return true;
         }
     }
