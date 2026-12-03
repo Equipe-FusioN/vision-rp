@@ -125,6 +125,7 @@ stock bool:VRP_TransferBank(fromPlayer, toPlayer, amount, const reason[] = "Tran
 // Dinheiro Sujo (Carteira Ilegal)
 stock VRP_GetDirtyMoney(playerid)
 {
+	if (!VRP_IsEconomyLoaded(playerid)) return 0;
 	return EconomyData[playerid][ecoDirtyMoney];
 }
 
@@ -178,7 +179,7 @@ stock bool:VRP_LaunderMoney(playerid, dirtyAmount, Float:feePercent = 20.0, bool
 // Cobrança de Imposto sobre o Saldo Bancário (ex: IPVA, IPTU, Imposto de Renda)
 stock VRP_ApplyBankTax(playerid, Float:taxPercent, const taxReason[] = "Government Tax")
 {
-	if (!VRP_IsEconomyLoaded(playerid) || taxPercent <= 0.0) return 0;
+	if (!VRP_IsEconomyLoaded(playerid) || taxPercent <= 0.0 || taxPercent > 100.0) return 0;
 
 	new bankBalance = EconomyData[playerid][ecoBank];
 	if (bankBalance <= 0) return 0;
@@ -194,7 +195,8 @@ stock VRP_ApplyBankTax(playerid, Float:taxPercent, const taxReason[] = "Governme
 // Consultar Extrato Bancário (últimas transações)
 stock bool:VRP_FetchBankStatement(playerid, limit = 15)
 {
-	if (!VRP_IsEconomyLoaded(playerid)) return false;
+	if (!VRP_IsEconomyLoaded(playerid) || limit <= 0) return false;
+	if (limit > 100) limit = 100;
 
 	new query[192];
 	mysql_format(VRP_GetDatabase(), query, sizeof(query),
