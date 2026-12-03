@@ -45,7 +45,7 @@ stock bool:VRP_SetCharacterSkin(playerid, skinId)
 	return true;
 }
 
-// Equipar e salvar acessório (boné, óculos, mochila, máscara, etc.)
+// Equipar e salvar acessÃ³rio (bonÃ©, Ã³culos, mochila, mÃ¡scara, etc.)
 stock bool:VRP_SetCharacterAccessory(playerid, slot, modelId, boneId, Float:fOffsetX = 0.0, Float:fOffsetY = 0.0, Float:fOffsetZ = 0.0, Float:fRotX = 0.0, Float:fRotY = 0.0, Float:fRotZ = 0.0, Float:fScaleX = 1.0, Float:fScaleY = 1.0, Float:fScaleZ = 1.0)
 {
 	if (!VRP_IsCharacterLoaded(playerid)) return false;
@@ -78,7 +78,7 @@ stock bool:VRP_SetCharacterAccessory(playerid, slot, modelId, boneId, Float:fOff
 	return true;
 }
 
-// Remover acessório
+// Remover acessÃ³rio
 stock bool:VRP_RemoveCharacterAccessory(playerid, slot)
 {
 	if (!VRP_IsCharacterLoaded(playerid)) return false;
@@ -98,7 +98,7 @@ stock bool:VRP_RemoveCharacterAccessory(playerid, slot)
 	return true;
 }
 
-// Reaplicar acessórios (útil após OnPlayerSpawn)
+// Reaplicar acessÃ³rios (Ãºtil apÃ³s OnPlayerSpawn)
 stock VRP_ReapplyCharacterAccessories(playerid)
 {
 	for (new s = 0; s < VRP_MAX_ATTACHED_ACCESSORIES; s++)
@@ -129,14 +129,16 @@ hook VRP_OnCharacterLoaded(playerid, characterId)
 		"SELECT * FROM `vrp_character_accessories` WHERE `character_id` = %d",
 		characterId
 	);
-	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnAccLoaded", "d", playerid);
+	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnAccLoaded", "ddd", playerid, VRP_GetPlayerSessionToken(playerid), characterId);
 	return 1;
 }
 
-forward VRP_Internal_OnAccLoaded(playerid);
-public VRP_Internal_OnAccLoaded(playerid)
+forward VRP_Internal_OnAccLoaded(playerid, sessionToken, characterId);
+public VRP_Internal_OnAccLoaded(playerid, sessionToken, characterId)
 {
-	if (!IsPlayerConnected(playerid)) return 0;
+	if (!VRP_IsPlayerSessionValid(playerid, sessionToken)
+		|| !VRP_IsCharacterLoaded(playerid)
+		|| VRP_GetCharacterID(playerid) != characterId) return 0;
 
 	new rows = cache_num_rows();
 	for (new i = 0; i < rows; i++)
