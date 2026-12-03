@@ -88,14 +88,18 @@ stock bool:VRP_FetchPlayerGarageVehicles(playerid, garageId)
 		"SELECT `id`, `model`, `plate`, `fuel`, `impound_fine` FROM `vrp_vehicles` WHERE `owner_char_id` = %d AND `is_impounded` = %d",
 		VRP_GetCharacterID(playerid), isImpounded
 	);
-	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnGarageFetch", "dd", playerid, garageId);
+	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnGarageFetch", "dddd",
+		playerid, garageId, VRP_GetPlayerSessionToken(playerid), VRP_GetCharacterID(playerid)
+	);
 	return true;
 }
 
-forward VRP_Internal_OnGarageFetch(playerid, garageId);
-public VRP_Internal_OnGarageFetch(playerid, garageId)
+forward VRP_Internal_OnGarageFetch(playerid, garageId, sessionToken, characterId);
+public VRP_Internal_OnGarageFetch(playerid, garageId, sessionToken, characterId)
 {
-	if (!IsPlayerConnected(playerid)) return 0;
+	if (!VRP_IsPlayerSessionValid(playerid, sessionToken)
+		|| !VRP_IsCharacterLoaded(playerid)
+		|| VRP_GetCharacterID(playerid) != characterId) return 0;
 	CallLocalFunction("VRP_OnGarageVehiclesFetched", "ddd", playerid, garageId, cache_num_rows());
 	return 1;
 }
