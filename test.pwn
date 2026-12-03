@@ -69,6 +69,7 @@ stock VRP_RunCompileCoverage()
 	VRP_LoadCharacter(playerid);
 	VRP_SaveCharacter(playerid);
 
+	boolVal = VRP_IsMetadataLoaded(playerid);
 	VRP_SetMetadata(playerid, "test_key", "test_val");
 	VRP_GetMetadata(playerid, "test_key", strBuf, sizeof(strBuf));
 	VRP_SetMetadataInt(playerid, "test_int", 42);
@@ -244,6 +245,11 @@ public VRP_OnEconomyLoaded(playerid, characterId)
 }
 
 public VRP_OnInventoryLoaded(playerid, characterId)
+{
+	return 1;
+}
+
+public VRP_OnInventoryPendingItemFailed(playerid, const itemName[], amount)
 {
 	return 1;
 }
