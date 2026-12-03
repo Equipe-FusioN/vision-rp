@@ -3,7 +3,7 @@
 #endif
 #define _vrp_shops_included
 
-#include <YSI_Coding\\y_hooks>
+#include <YSI_Coding\y_hooks>
 
 enum E_VRP_SHOP_DEF
 {
