@@ -108,14 +108,14 @@ static stock bool:VRP_Internal_ConsumeRecipe(playerid, recipeId)
 				requiredAmount += CraftRecipes[recipeId][recIngAmount][itemIndex];
 		}
 
-		for (new slot = 0; slot < VRP_DEFAULT_INV_SLOTS && requiredAmount > 0; slot++)
+		for (new inventorySlot = 0; inventorySlot < VRP_DEFAULT_INV_SLOTS && requiredAmount > 0; inventorySlot++)
 		{
-			new slotItem[32], slotAmount;
-			if (VRP_GetInventorySlotData(playerid, slot, slotItem, sizeof(slotItem), slotAmount)
+			new slotItem[32], amountInSlot;
+			if (VRP_GetInventorySlotData(playerid, inventorySlot, slotItem, sizeof(slotItem), amountInSlot)
 				&& !strcmp(slotItem, CraftRecipeIngItem[recipeId][i], false))
 			{
-				new takeAmount = (slotAmount >= requiredAmount) ? requiredAmount : slotAmount;
-				if (!VRP_RemoveItemFromSlot(playerid, slot, takeAmount)) return false;
+				new takeAmount = (amountInSlot >= requiredAmount) ? requiredAmount : amountInSlot;
+				if (!VRP_RemoveItemFromSlot(playerid, inventorySlot, takeAmount)) return false;
 				requiredAmount -= takeAmount;
 			}
 		}
