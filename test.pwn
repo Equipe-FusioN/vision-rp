@@ -55,6 +55,7 @@ stock VRP_RunCompileCoverage()
 	VRP_UnbanAccount(1);
 	VRP_AddAccountWarn(1, 1, "Test warn");
 	VRP_SetPlayerAdminJail(playerid, 120, "Test jail");
+	boolVal = VRP_IsPlayerAdminJailLoaded(playerid);
 	intVal = VRP_GetPlayerAdminJailTime(playerid);
 	new repId = VRP_CreateReport(playerid, "Need help");
 	VRP_ClaimReport(repId, playerid);
@@ -280,6 +281,21 @@ public VRP_OnPlayerJobsLoaded(playerid, characterId)
 }
 
 public VRP_OnCharacterAccessoriesLoaded(playerid, characterId)
+{
+	return 1;
+}
+
+public VRP_OnPlayerAdminJailLoaded(playerid, characterId)
+{
+	return 1;
+}
+
+public VRP_OnVehiclePurchaseFailed(playerid)
+{
+	return 1;
+}
+
+public VRP_OnCraftCancelled(playerid, recipeId)
 {
 	return 1;
 }
