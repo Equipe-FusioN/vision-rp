@@ -295,6 +295,81 @@ public VRP_Internal_OnInventoryAsyncGiveReconciled(playerid, sessionToken, chara
 }
 
 
+// Reserva um slot para uma transferência atômica externa (ex.: baú -> inventário).
+// O bloqueio impede outras mutações até VRP_Internal_FinishExternalItemTransfer.
+stock bool:VRP_Internal_BeginExternalItemTransfer(playerid, const itemName[], amount, const metadata[], &targetSlot, &bool:merge)
+{
+	if (!VRP_IsInventoryLoaded(playerid) || InventoryMutationPending[playerid]
+		|| amount <= 0 || strlen(metadata) >= 128) return false;
+	new itemId = VRP_GetItemIdByName(itemName);
+	if (itemId == -1) return false;
+	if ((VRP_GetPlayerInventoryWeight(playerid)
+		+ RegisteredItems[itemId][defWeight] * float(amount)) > VRP_DEFAULT_INV_WEIGHT) return false;
+
+	targetSlot = -1;
+	merge = false;
+	if (RegisteredItems[itemId][defStackable] && metadata[0] == '\\0')
+	{
+		for (new slot = 0; slot < VRP_DEFAULT_INV_SLOTS; slot++)
+		{
+			if (PlayerInventory[playerid][slot][slotUsed]
+				&& PlayerInventory[playerid][slot][slotItemId] == itemId
+				&& PlayerInventory[playerid][slot][slotMetadata][0] == '\\0')
+			{
+				if (PlayerInventory[playerid][slot][slotAmount] > (2147483647 - amount)) return false;
+				targetSlot = slot;
+				merge = true;
+				break;
+			}
+		}
+	}
+	if (targetSlot == -1)
+	{
+		for (new slot = 0; slot < VRP_DEFAULT_INV_SLOTS; slot++)
+		{
+			if (!PlayerInventory[playerid][slot][slotUsed])
+			{
+				targetSlot = slot;
+				break;
+			}
+		}
+	}
+	if (targetSlot == -1) return false;
+	InventoryMutationPending[playerid] = true;
+	return true;
+}
+
+stock VRP_Internal_FinishExternalItemTransfer(playerid, slot, const itemName[], amount, const metadata[], bool:merge, bool:success)
+{
+	if (playerid < 0 || playerid >= MAX_PLAYERS || slot < 0 || slot >= VRP_DEFAULT_INV_SLOTS) return 0;
+	if (success)
+	{
+		new itemId = VRP_GetItemIdByName(itemName);
+		if (itemId == -1) success = false;
+		else if (merge)
+		{
+			if (!PlayerInventory[playerid][slot][slotUsed]
+				|| PlayerInventory[playerid][slot][slotItemId] != itemId
+				|| PlayerInventory[playerid][slot][slotAmount] > (2147483647 - amount)) success = false;
+			else PlayerInventory[playerid][slot][slotAmount] += amount;
+		}
+		else
+		{
+			if (PlayerInventory[playerid][slot][slotUsed]) success = false;
+			else
+			{
+				PlayerInventory[playerid][slot][slotUsed] = true;
+				PlayerInventory[playerid][slot][slotItemId] = itemId;
+				PlayerInventory[playerid][slot][slotAmount] = amount;
+				format(PlayerInventory[playerid][slot][slotMetadata], 128, "%s", metadata);
+			}
+		}
+	}
+	InventoryMutationPending[playerid] = false;
+	if (success) CallLocalFunction("VRP_OnInventoryUpdated", "d", playerid);
+	return success;
+}
+
 stock bool:VRP_RemoveItemFromSlot(playerid, slot, amount = 1)
 {
 	if (!VRP_IsInventoryLoaded(playerid) || InventoryMutationPending[playerid]) return false;
