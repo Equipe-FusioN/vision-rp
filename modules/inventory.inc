@@ -239,8 +239,52 @@ public VRP_Internal_OnInventoryAsyncGiveSaved(playerid, sessionToken, characterI
 		}
 		CallLocalFunction("VRP_OnInventoryUpdated", "d", playerid);
 	}
+	else if (success && VRP_IsCharacterLoaded(playerid)
+		&& VRP_GetCharacterID(playerid) == characterId && VRP_IsInventoryLoaded(playerid))
+	{
+		// O jogador reconectou ao mesmo personagem enquanto a gravação estava pendente.
+		// Releia o slot para não deixar o cache da nova sessão desatualizado.
+		new query[192];
+		mysql_format(VRP_GetDatabase(), query, sizeof(query),
+			"SELECT item_name, amount, metadata FROM vrp_character_inventory WHERE character_id = %d AND slot = %d LIMIT 1",
+			characterId, slot);
+		mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnInventoryAsyncGiveReconciled", "dddd",
+			playerid, VRP_GetPlayerSessionToken(playerid), characterId, slot);
+	}
 	CallLocalFunction("VRP_OnInventoryAsyncGiveResult", "ddddd", playerid, requestId, sessionToken, characterId, success);
 	return success;
+}
+
+forward VRP_Internal_OnInventoryAsyncGiveReconciled(playerid, sessionToken, characterId, slot);
+public VRP_Internal_OnInventoryAsyncGiveReconciled(playerid, sessionToken, characterId, slot)
+{
+	if (!VRP_IsPlayerSessionValid(playerid, sessionToken)
+		|| !VRP_IsCharacterLoaded(playerid) || VRP_GetCharacterID(playerid) != characterId
+		|| !VRP_IsInventoryLoaded(playerid) || slot < 0 || slot >= VRP_DEFAULT_INV_SLOTS) return 0;
+
+	if (cache_num_rows() == 0)
+	{
+		PlayerInventory[playerid][slot][slotUsed] = false;
+	}
+	else
+	{
+		new itemName[32], amount, metadata[128];
+		cache_get_value_name(0, "item_name", itemName, sizeof(itemName));
+		cache_get_value_name_int(0, "amount", amount);
+		cache_get_value_name(0, "metadata", metadata, sizeof(metadata));
+		new itemId = VRP_GetItemIdByName(itemName);
+		if (itemId == -1 || amount <= 0)
+			PlayerInventory[playerid][slot][slotUsed] = false;
+		else
+		{
+			PlayerInventory[playerid][slot][slotUsed] = true;
+			PlayerInventory[playerid][slot][slotItemId] = itemId;
+			PlayerInventory[playerid][slot][slotAmount] = amount;
+			format(PlayerInventory[playerid][slot][slotMetadata], 128, "%s", metadata);
+		}
+	}
+	CallLocalFunction("VRP_OnInventoryUpdated", "d", playerid);
+	return 1;
 }
 
 
