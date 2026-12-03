@@ -156,7 +156,8 @@ public VRP_Internal_OnVehicleImpoundUpdated(vehDbId, officerCharId, fineAmount, 
 // Liberar veículo do Pátio pagando a multa
 stock bool:VRP_ReleaseImpoundedVehicle(playerid, vehDbId, fineAmount)
 {
-	if (!VRP_IsEconomyLoaded(playerid) || vehDbId <= 0 || fineAmount < 0) return false;
+	if (!VRP_IsEconomyLoaded(playerid) || vehDbId <= 0 || fineAmount < 0
+		|| VRP_GetBank(playerid) < fineAmount) return false;
 
 	new query[384];
 	mysql_format(VRP_GetDatabase(), query, sizeof(query),
@@ -183,52 +184,26 @@ public VRP_Internal_OnVehicleReleased(playerid, vehDbId, sessionToken, character
 		return 0;
 	}
 
-	new query[192];
-	mysql_format(VRP_GetDatabase(), query, sizeof(query),
-		"SELECT c.`bank` FROM `vrp_vehicles` AS v "
-		"INNER JOIN `vrp_characters` AS c ON c.`id` = v.`owner_char_id` "
-		"WHERE v.`id` = %d AND v.`owner_char_id` = %d AND v.`is_impounded` = 0 LIMIT 1",
-		vehDbId, characterId
-	);
-	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnVehicleReleaseFetched", "ddddd",
-		playerid, vehDbId, sessionToken, characterId, fineAmount
-	);
-	return 1;
-}
-
-forward VRP_Internal_OnVehicleReleaseFetched(playerid, vehDbId, sessionToken, characterId, fineAmount);
-public VRP_Internal_OnVehicleReleaseFetched(playerid, vehDbId, sessionToken, characterId, fineAmount)
-{
-	if (cache_num_rows() == 0)
-	{
-		if (VRP_IsPlayerSessionValid(playerid, sessionToken))
-			CallLocalFunction("VRP_OnVehicleReleaseResult", "ddd", playerid, vehDbId, 0);
-		return 0;
-	}
-
-	new newBank;
-	cache_get_value_name_int(0, "bank", newBank);
-
 	if (fineAmount > 0)
 	{
-		new query[256];
-		mysql_format(VRP_GetDatabase(), query, sizeof(query),
+		new logQuery[256];
+		mysql_format(VRP_GetDatabase(), logQuery, sizeof(logQuery),
 			"INSERT INTO `vrp_bank_transactions` (`character_id`, `type`, `amount`, `description`) "
 			"VALUES (%d, 'debit', %d, 'Vehicle Impound Release')",
 			characterId, fineAmount
 		);
-		mysql_tquery(VRP_GetDatabase(), query);
+		mysql_tquery(VRP_GetDatabase(), logQuery);
 	}
 
-	if (!VRP_IsPlayerSessionValid(playerid, sessionToken)
-		|| !VRP_IsCharacterLoaded(playerid)
-		|| VRP_GetCharacterID(playerid) != characterId
-		|| !VRP_IsEconomyLoaded(playerid)) return 1;
-
-	// O saldo foi debitado na mesma instrução SQL que liberou o veículo.
-	// Atualiza o cache pelo valor persistido, sem realizar um segundo débito.
-	VRP_ApplyBankBalanceUpdate(playerid, newBank, "Vehicle Impound Release");
-	CallLocalFunction("VRP_OnVehReleasedFromImpound", "ddd", playerid, vehDbId, fineAmount);
-	CallLocalFunction("VRP_OnVehicleReleaseResult", "ddd", playerid, vehDbId, 1);
+	if (VRP_IsPlayerSessionValid(playerid, sessionToken)
+		&& VRP_IsCharacterLoaded(playerid)
+		&& VRP_GetCharacterID(playerid) == characterId
+		&& VRP_IsEconomyLoaded(playerid))
+	{
+		new oldBank = VRP_GetBank(playerid);
+		VRP_ApplyBankBalanceUpdateFrom(playerid, oldBank - fineAmount, oldBank, "Vehicle Impound Release");
+		CallLocalFunction("VRP_OnVehReleasedFromImpound", "ddd", playerid, vehDbId, fineAmount);
+		CallLocalFunction("VRP_OnVehicleReleaseResult", "ddd", playerid, vehDbId, 1);
+	}
 	return 1;
 }
