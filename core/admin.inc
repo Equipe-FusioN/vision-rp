@@ -29,7 +29,10 @@ forward VRP_OnReportClaimed(reportId, adminId);
 forward VRP_OnReportClosed(reportId, adminId);
 
 // Admin Duty
-stock bool:VRP_IsPlayerAdminDuty(playerid) return PlayerAdminDuty[playerid];
+stock bool:VRP_IsPlayerAdminDuty(playerid)
+{
+	return (VRP_IsAccountLogged(playerid) && PlayerAdminDuty[playerid]);
+}
 
 stock bool:VRP_SetPlayerAdminDuty(playerid, bool:onDuty)
 {
@@ -42,6 +45,8 @@ stock bool:VRP_SetPlayerAdminDuty(playerid, bool:onDuty)
 // Banimentos Persistentes (durationSec = 0 para permanente)
 stock VRP_BanAccount(targetAccountId, adminAccountId, const reason[], durationSec = 0)
 {
+	if (targetAccountId <= 0 || adminAccountId < 0 || durationSec < 0) return 0;
+
 	new expiresAt = (durationSec > 0) ? (gettime() + durationSec) : 0;
 
 	new query[384];
@@ -57,6 +62,8 @@ stock VRP_BanAccount(targetAccountId, adminAccountId, const reason[], durationSe
 
 stock VRP_UnbanAccount(targetAccountId)
 {
+	if (targetAccountId <= 0) return 0;
+
 	new query[192];
 	mysql_format(VRP_GetDatabase(), query, sizeof(query),
 		"UPDATE `vrp_accounts` SET `is_banned` = 0, `ban_reason` = '', `ban_expires_at` = 0 WHERE `id` = %d",
@@ -69,6 +76,8 @@ stock VRP_UnbanAccount(targetAccountId)
 // Warns (Advertências na Conta)
 stock VRP_AddAccountWarn(targetAccountId, adminAccountId, const reason[])
 {
+	if (targetAccountId <= 0 || adminAccountId <= 0 || !strlen(reason)) return 0;
+
 	new query[320];
 	mysql_format(VRP_GetDatabase(), query, sizeof(query),
 		"INSERT INTO `vrp_account_warns` (`account_id`, `admin_account_id`, `reason`) VALUES (%d, %d, '%e')",
