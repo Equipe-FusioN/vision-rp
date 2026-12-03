@@ -132,9 +132,27 @@ stock VRP_ReducePlayerJailTime(playerid, reduceSeconds)
 {
 	if (!VRP_IsPlayerPoliceJailLoaded(playerid) || PlayerJailMutationPending[playerid]
 		|| PlayerPrisonTimeSec[playerid] <= 0 || reduceSeconds <= 0) return 0;
-	PlayerPrisonTimeSec[playerid] -= reduceSeconds;
-	if (PlayerPrisonTimeSec[playerid] < 0) PlayerPrisonTimeSec[playerid] = 0;
-	return PlayerPrisonTimeSec[playerid];
+	new nextSeconds = PlayerPrisonTimeSec[playerid] - reduceSeconds;
+	if (nextSeconds < 0) nextSeconds = 0;
+	PlayerJailMutationPending[playerid] = true;
+	mysql_tquery(VRP_GetDatabase(), sprintf("UPDATE `vrp_characters` SET `jail_time_sec` = %d WHERE `id` = %d",
+		nextSeconds, VRP_GetCharacterID(playerid)), "VRP_Internal_OnJailTimeReduced", "dddd",
+		playerid, VRP_GetPlayerSessionToken(playerid), VRP_GetCharacterID(playerid), nextSeconds);
+	return nextSeconds;
+}
+
+forward VRP_Internal_OnJailTimeReduced(playerid, sessionToken, characterId, seconds);
+public VRP_Internal_OnJailTimeReduced(playerid, sessionToken, characterId, seconds)
+{
+	new bool:success = (cache_errno() == 0);
+	if (!VRP_IsPlayerSessionValid(playerid, sessionToken) || !VRP_IsCharacterLoaded(playerid)
+		|| VRP_GetCharacterID(playerid) != characterId) return 0;
+	PlayerJailMutationPending[playerid] = false;
+	if (!success) return 0;
+	PlayerPrisonTimeSec[playerid] = seconds;
+	if (seconds == 0) CallLocalFunction("VRP_OnPlayerReleasedFromJail", "d", playerid);
+	CallLocalFunction("VRP_OnPlayerJailMutationResult", "dddd", playerid, characterId, seconds, success);
+	return 1;
 }
 
 ptask VRP_PoliceJailTick[1000](playerid)
