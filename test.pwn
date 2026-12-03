@@ -239,6 +239,11 @@ public VRP_OnCharacterLoaded(playerid, characterId)
 	return 1;
 }
 
+public VRP_OnCharacterLoadFailed(playerid)
+{
+	return 1;
+}
+
 public VRP_OnEconomyLoaded(playerid, characterId)
 {
 	return 1;
