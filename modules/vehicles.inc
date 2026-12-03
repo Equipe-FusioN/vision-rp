@@ -262,6 +262,9 @@ public VRP_Internal_OnVehFetch(slot, Float:x, Float:y, Float:z, Float:a)
 		ChangeVehiclePaintjob(gameVehId, VehicleData[slot][vehPaintjob]);
 	}
 
+	// O slot pode ter sido usado por outro veículo: não herde mods do ocupante anterior.
+	for (new m = 0; m < VRP_MAX_VEHICLE_MODS; m++) VehicleData[slot][vehMods][m] = 0;
+
 	// Parse dos 14 componentes de tuning salvos como "mod0,mod1,...,mod13"
 	if (modsStr[0] != '\0')
 	{
