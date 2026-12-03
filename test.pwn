@@ -317,3 +317,13 @@ public VRP_OnPropertySafeCashChanged(playerid, propId, amount, bool:deposit, boo
 {
 	return 1;
 }
+
+public VRP_OnShopItemPurchased(playerid, shopId, const itemName[], amount, totalPrice)
+{
+	return 1;
+}
+
+public VRP_OnShopItemPurchaseResult(playerid, shopId, const itemName[], amount, totalPrice, bool:success)
+{
+	return 1;
+}
