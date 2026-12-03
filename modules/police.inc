@@ -114,7 +114,7 @@ stock bool:VRP_JailPlayer(playerid, seconds, officerid = INVALID_PLAYER_ID, cons
 forward VRP_Internal_OnJailSaved(playerid, sessionToken, characterId, seconds, officerid, const reason[]);
 public VRP_Internal_OnJailSaved(playerid, sessionToken, characterId, seconds, officerid, const reason[])
 {
-	new bool:success = (cache_errno() == 0);
+	new bool:success = (mysql_errno(VRP_GetDatabase()) == 0);
 	if (!VRP_IsPlayerSessionValid(playerid, sessionToken) || !VRP_IsCharacterLoaded(playerid)
 		|| VRP_GetCharacterID(playerid) != characterId) return 0;
 	PlayerJailMutationPending[playerid] = false;
@@ -147,7 +147,7 @@ stock VRP_ReducePlayerJailTime(playerid, reduceSeconds)
 forward VRP_Internal_OnJailTimeReduced(playerid, sessionToken, characterId, seconds);
 public VRP_Internal_OnJailTimeReduced(playerid, sessionToken, characterId, seconds)
 {
-	new bool:success = (cache_errno() == 0);
+	new bool:success = (mysql_errno(VRP_GetDatabase()) == 0);
 	if (!VRP_IsPlayerSessionValid(playerid, sessionToken) || !VRP_IsCharacterLoaded(playerid)
 		|| VRP_GetCharacterID(playerid) != characterId) return 0;
 	PlayerJailMutationPending[playerid] = false;
@@ -179,7 +179,7 @@ ptask VRP_PoliceJailTick[1000](playerid)
 forward VRP_Intern_OnJailReleasedSaved(playerid, sessionToken, characterId);
 public VRP_Intern_OnJailReleasedSaved(playerid, sessionToken, characterId)
 {
-	new bool:success = (cache_errno() == 0);
+	new bool:success = (mysql_errno(VRP_GetDatabase()) == 0);
 	if (!VRP_IsPlayerSessionValid(playerid, sessionToken) || !VRP_IsCharacterLoaded(playerid)
 		|| VRP_GetCharacterID(playerid) != characterId) return 0;
 	PlayerJailMutationPending[playerid] = false;
@@ -206,7 +206,7 @@ stock VRP_AddCriminalRecord(targetCharId, officerCharId, const offense[], fineAm
 forward VRP_Intern_OnCriminalRecordSave(targetCharId, officerCharId, const offense[], fineAmount, jailSeconds);
 public VRP_Intern_OnCriminalRecordSave(targetCharId, officerCharId, const offense[], fineAmount, jailSeconds)
 {
-	new bool:success = (cache_errno() == 0 && cache_affected_rows() > 0);
+	new bool:success = (mysql_errno(VRP_GetDatabase()) == 0 && cache_affected_rows() > 0);
 	if (success)
 		CallLocalFunction("VRP_OnCriminalRecordAdded", "ddsdd", targetCharId, officerCharId, offense, fineAmount, jailSeconds);
 	CallLocalFunction("VRP_OnCriminalRecordAddResult", "dd", targetCharId, success);
@@ -284,5 +284,5 @@ public VRP_Intern_OnJailDisconnectSave(characterId, seconds)
 {
 	#pragma unused characterId
 	#pragma unused seconds
-	return (cache_errno() == 0);
+	return (mysql_errno(VRP_GetDatabase()) == 0);
 }
