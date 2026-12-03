@@ -346,7 +346,9 @@ public VRP_Internal_OnPropertySafeCashFetched(playerid, propId, sessionToken, ch
 // Baú de Itens da Propriedade
 stock bool:VRP_PutItemInPropertyStorage(playerid, propId, const itemName[], amount = 1, const metadata[] = "")
 {
-	if (!VRP_IsCharacterLoaded(playerid) || !Iter_Contains(VRP_Properties, propId) || amount <= 0) return false;
+	if (!VRP_IsCharacterLoaded(playerid) || !Iter_Contains(VRP_Properties, propId) || amount <= 0
+		|| VRP_GetItemIdByName(itemName) == -1 || strlen(itemName) >= 32
+		|| strlen(metadata) >= 128) return false;
 	if (PropertyData[propId][propOwnerCharID] != VRP_GetCharacterID(playerid)) return false;
 
 	for (new i = 0; i < VRP_PROPERTY_STORAGE_SLOTS; i++)
