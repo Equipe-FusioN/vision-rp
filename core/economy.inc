@@ -118,10 +118,13 @@ stock bool:VRP_TakeCash(playerid, amount, const reason[] = "System")
 // Conta Bancária + Registro de Extrato
 static stock VRP_Internal_LogBankTx(characterId, const type[], amount, const description[])
 {
+	new safeDescription[64];
+	format(safeDescription, sizeof(safeDescription), "%s", description);
+
 	new query[320];
 	mysql_format(VRP_GetDatabase(), query, sizeof(query),
 		"INSERT INTO `vrp_bank_transactions` (`character_id`, `type`, `amount`, `description`) VALUES (%d, '%e', %d, '%e')",
-		characterId, type, amount, description
+		characterId, type, amount, safeDescription
 	);
 	mysql_tquery(VRP_GetDatabase(), query);
 }
