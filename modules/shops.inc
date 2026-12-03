@@ -184,7 +184,7 @@ public VRP_Intern_OnShopPurchaseDebit(playerid, sessionToken, characterId, shopI
 	else
 		VRP_ApplyCashBalanceUpdate(playerid, VRP_GetCash(playerid) - totalPrice, "Shop Purchase");
 
-	VRP_Intern_CompleteShopPurchase(playerid, sessionToken, characterId, shopId, slot, amount, totalPrice, useBank, itemName);
+	VRP_Intern_CompleteShopPurchase(playerid, sessionToken, characterId, shopId, amount, totalPrice, useBank, itemName);
 	return 1;
 }
 
