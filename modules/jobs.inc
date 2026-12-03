@@ -155,12 +155,10 @@ public VRP_Internal_OnJobProgressSaved(playerid, sessionToken, characterId, jobI
 
 	if (cache_errno() != 0)
 	{
+		PlayerJobTaskPending[playerid] = false;
 		if (VRP_IsPlayerSessionValid(playerid, sessionToken) && VRP_IsCharacterLoaded(playerid)
 			&& VRP_GetCharacterID(playerid) == characterId)
-		{
-			PlayerJobTaskPending[playerid] = false;
 			CallLocalFunction("VRP_OnJobTaskResult", "dddd", playerid, jobId, PlayerJobPendingPayout[playerid], 0);
-		}
 		return 0;
 	}
 
