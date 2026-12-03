@@ -170,17 +170,39 @@ stock bool:VRP_LaunderMoney(playerid, dirtyAmount, Float:feePercent = 20.0, bool
 {
 	if (!VRP_IsEconomyLoaded(playerid) || dirtyAmount <= 0) return false;
 	if (feePercent < 0.0 || feePercent > 100.0) return false;
-	if (!VRP_TakeDirtyMoney(playerid, dirtyAmount, "Money Laundering")) return false;
+	if (EconomyData[playerid][ecoDirtyMoney] < dirtyAmount) return false;
 
+	new oldDirty = EconomyData[playerid][ecoDirtyMoney];
+	new oldCash = EconomyData[playerid][ecoCash];
+	new oldBank = EconomyData[playerid][ecoBank];
 	new feeAmount = floatround(float(dirtyAmount) * (feePercent / 100.0));
 	new cleanReceived = dirtyAmount - feeAmount;
+
+	// Atualiza os três saldos em memória e persiste uma única vez para não
+	// permitir que duas gravações assíncronas se sobrescrevam.
+	EconomyData[playerid][ecoDirtyMoney] -= dirtyAmount;
+	if (toBank)
+	{
+		EconomyData[playerid][ecoBank] += cleanReceived;
+	}
+	else
+	{
+		EconomyData[playerid][ecoCash] += cleanReceived;
+		ResetPlayerMoney(playerid);
+		GivePlayerMoney(playerid, EconomyData[playerid][ecoCash]);
+	}
+
+	VRP_Internal_SaveEconomy(playerid);
+	CallLocalFunction("VRP_OnDirtyMoneyChanged", "ddds",
+		playerid, EconomyData[playerid][ecoDirtyMoney], oldDirty, "Money Laundering"
+	);
 
 	if (cleanReceived > 0)
 	{
 		if (toBank)
-			VRP_GiveBank(playerid, cleanReceived, "Laundered Funds");
+			CallLocalFunction("VRP_OnBankChanged", "ddds", playerid, EconomyData[playerid][ecoBank], oldBank, "Laundered Funds");
 		else
-			VRP_GiveCash(playerid, cleanReceived, "Laundered Funds");
+			CallLocalFunction("VRP_OnMoneyChanged", "ddds", playerid, EconomyData[playerid][ecoCash], oldCash, "Laundered Funds");
 	}
 
 	CallLocalFunction("VRP_OnMoneyLaundered", "dddd", playerid, dirtyAmount, cleanReceived, feeAmount);
