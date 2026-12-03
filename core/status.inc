@@ -15,6 +15,8 @@ enum E_VRP_STATUS_DATA
 static StatusData[MAX_PLAYERS][E_VRP_STATUS_DATA];
 static bool:StatusDataLoaded[MAX_PLAYERS];
 
+forward VRP_OnStatusSaved(playerid, characterId, bool:success);
+
 // Callbacks Headless
 forward VRP_OnStatusUpdated(playerid, Float:hunger, Float:thirst, Float:stress);
 forward VRP_OnStatusLoaded(playerid, characterId);
@@ -123,8 +125,21 @@ hook VRP_OnCharacterSaved(playerid, characterId)
 		"UPDATE `vrp_characters` SET `hunger` = %f, `thirst` = %f, `stress` = %f WHERE `id` = %d",
 		StatusData[playerid][statHunger], StatusData[playerid][statThirst], StatusData[playerid][statStress], characterId
 	);
-	mysql_tquery(VRP_GetDatabase(), query);
+	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnStatusSaved", "ddd",
+		playerid, VRP_GetPlayerSessionToken(playerid), characterId);
 	return 1;
+}
+
+forward VRP_Internal_OnStatusSaved(playerid, sessionToken, characterId);
+public VRP_Internal_OnStatusSaved(playerid, sessionToken, characterId)
+{
+	new bool:success = (cache_errno() == 0);
+	if (VRP_IsPlayerSessionValid(playerid, sessionToken)
+		&& VRP_IsCharacterLoaded(playerid) && VRP_GetCharacterID(playerid) == characterId)
+	{
+		CallLocalFunction("VRP_OnStatusSaved", "ddd", playerid, characterId, success);
+	}
+	return success;
 }
 
 hook OnPlayerConnect(playerid)
