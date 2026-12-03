@@ -347,7 +347,7 @@ stock bool:VRP_PutItemInTrunk(vrpVehId, const itemName[], amount = 1, const meta
             format(VehicleTrunk[vrpVehId][i][tSlotItemName], 32, "%s", itemName);
             VehicleTrunk[vrpVehId][i][tSlotAmount] = amount;
             format(VehicleTrunk[vrpVehId][i][tSlotMetadata], 128, "%s", metadata);
-            new query[384];
+            new query[512];
             mysql_format(VRP_GetDatabase(), query, sizeof(query),
                 "INSERT INTO vrp_vehicle_trunks (vehicle_id, slot, item_name, amount, metadata) VALUES (%d, %d, '%e', %d, '%e')",
             VehicleData[vrpVehId][vehDbID], i, itemName, amount, metadata);
