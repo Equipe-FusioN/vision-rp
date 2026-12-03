@@ -113,9 +113,7 @@ public VRP_OnCharacterLoaded(playerid, characterId)
 
 O VRP utiliza uma relação **1:1**: uma conta possui no máximo um personagem. O `username` da conta é também o nome persistido do personagem e permanece único. O `account_id` e o `character_id` continuam sendo identificadores internos para relacionamentos no banco; o nome não substitui as chaves primárias.
 
-O framework fornece operações headless para o gamemode integrar ao fluxo que desejar:
-
-As APIs de moderação que recebem apenas IDs de conta/personagem são operações de backend, o gamemode deve validar o nível, o estado de serviço e a identidade do administrador antes de chamá-las. O framework não cria comandos administrativos nem decide quem pode executar as ações do servidor. As operações de reivindicar/fechar reports validam internamente a conta e o nível administrativo do jogador informado.
+O framework fornece operações headless para o gamemode integrar ao fluxo que desejar. As APIs de moderação que recebem apenas IDs de conta/personagem são operações de backend, o gamemode deve validar o nível, o estado de serviço e a identidade do administrador antes de chamá-las. O framework não cria comandos administrativos nem decide quem pode executar as ações do servidor. As operações de reivindicar/fechar reports validam internamente a conta e o nível administrativo do jogador informado.
 
 ---
 
