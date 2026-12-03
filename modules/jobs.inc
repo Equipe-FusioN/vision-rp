@@ -257,7 +257,7 @@ public VRP_Internal_OnJobPayoutCacheRefresh(playerid, sessionToken, characterId)
 // Encerrar expediente
 stock bool:VRP_EndJobShift(playerid)
 {
-	if (!VRP_IsPlayerJobsLoaded(playerid) || !PlayerJobState[playerid][pJobWorking]) return false;
+	if (!VRP_IsPlayerJobsLoaded(playerid) || !PlayerJobState[playerid][pJobWorking] || PlayerJobTaskPending[playerid]) return false;
 
 	new jobId = PlayerJobState[playerid][pJobID];
 	new deliveries = PlayerJobState[playerid][pJobDeliveriesCount];
@@ -343,7 +343,7 @@ public VRP_Internal_OnPlayerJobChanged(playerid, sessionToken, characterId, oldJ
 // Iniciar expediente / turno de trabalho
 stock bool:VRP_StartJobShift(playerid, totalSteps = 1)
 {
-	if (!VRP_IsPlayerJobsLoaded(playerid)) return false;
+	if (!VRP_IsPlayerJobsLoaded(playerid) || PlayerJobTaskPending[playerid]) return false;
 	new jobId = PlayerJobState[playerid][pJobID];
 	if (jobId <= 0 || jobId >= VRP_MAX_JOBS || !RegisteredJobs[jobId][jDefExists]
 		|| PlayerJobState[playerid][pJobWorking]) return false;
@@ -361,7 +361,8 @@ stock bool:VRP_StartJobShift(playerid, totalSteps = 1)
 // Avançar etapa da rota (ex: carregou o caminhão -> vai para etapa 2: descarregar)
 stock bool:VRP_AdvanceJobStep(playerid)
 {
-	if (!VRP_IsPlayerJobsLoaded(playerid) || !PlayerJobState[playerid][pJobWorking]) return false;
+	if (!VRP_IsPlayerJobsLoaded(playerid) || !PlayerJobState[playerid][pJobWorking]
+		|| PlayerJobTaskPending[playerid]) return false;
 
 	new jobId = PlayerJobState[playerid][pJobID];
 	PlayerJobState[playerid][pJobStep]++;
