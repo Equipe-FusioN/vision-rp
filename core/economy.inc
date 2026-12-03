@@ -141,15 +141,15 @@ stock bool:VRP_TransferBank(fromPlayer, toPlayer, amount, const reason[] = "Tran
 		"WHERE src.`id` = %d AND src.`bank` >= %d",
 		toCharacterId, amount, amount, fromCharacterId, amount
 	);
-	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnBankTransferUpdated", "ddddddd",
+	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnBankTransferUpdated", "ddddddds",
 		fromPlayer, toPlayer, fromCharacterId, toCharacterId,
-		VRP_GetPlayerSessionToken(fromPlayer), VRP_GetPlayerSessionToken(toPlayer), amount
+		VRP_GetPlayerSessionToken(fromPlayer), VRP_GetPlayerSessionToken(toPlayer), amount, reason
 	);
 	return true;
 }
 
-forward VRP_Internal_OnBankTransferUpdated(fromPlayer, toPlayer, fromCharacterId, toCharacterId, fromToken, toToken, amount);
-public VRP_Internal_OnBankTransferUpdated(fromPlayer, toPlayer, fromCharacterId, toCharacterId, fromToken, toToken, amount)
+forward VRP_Internal_OnBankTransferUpdated(fromPlayer, toPlayer, fromCharacterId, toCharacterId, fromToken, toToken, amount, const reason[]);
+public VRP_Internal_OnBankTransferUpdated(fromPlayer, toPlayer, fromCharacterId, toCharacterId, fromToken, toToken, amount, const reason[])
 {
 	if (cache_affected_rows() <= 0) return 0;
 
@@ -159,14 +159,14 @@ public VRP_Internal_OnBankTransferUpdated(fromPlayer, toPlayer, fromCharacterId,
 		"WHERE `id` IN (%d, %d)",
 		fromCharacterId, toCharacterId
 	);
-	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnBankTransferFetched", "ddddddd",
-		fromPlayer, toPlayer, fromCharacterId, toCharacterId, fromToken, toToken, amount
+	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnBankTransferFetched", "ddddddds",
+		fromPlayer, toPlayer, fromCharacterId, toCharacterId, fromToken, toToken, amount, reason
 	);
 	return 1;
 }
 
-forward VRP_Internal_OnBankTransferFetched(fromPlayer, toPlayer, fromCharacterId, toCharacterId, fromToken, toToken, amount);
-public VRP_Internal_OnBankTransferFetched(fromPlayer, toPlayer, fromCharacterId, toCharacterId, fromToken, toToken, amount)
+forward VRP_Internal_OnBankTransferFetched(fromPlayer, toPlayer, fromCharacterId, toCharacterId, fromToken, toToken, amount, const reason[]);
+public VRP_Internal_OnBankTransferFetched(fromPlayer, toPlayer, fromCharacterId, toCharacterId, fromToken, toToken, amount, const reason[])
 {
 	if (cache_num_rows() != 2) return 0;
 
@@ -182,22 +182,22 @@ public VRP_Internal_OnBankTransferFetched(fromPlayer, toPlayer, fromCharacterId,
 			return 0;
 	}
 
-	VRP_Internal_LogBankTx(fromCharacterId, "debit", amount, "Transfer");
-	VRP_Internal_LogBankTx(toCharacterId, "credit", amount, "Transfer");
+	VRP_Internal_LogBankTx(fromCharacterId, "debit", amount, reason);
+	VRP_Internal_LogBankTx(toCharacterId, "credit", amount, reason);
 
 	if (VRP_IsPlayerSessionValid(fromPlayer, fromToken)
 		&& VRP_IsCharacterLoaded(fromPlayer)
 		&& VRP_GetCharacterID(fromPlayer) == fromCharacterId
 		&& VRP_IsEconomyLoaded(fromPlayer))
 	{
-		VRP_ApplyBankBalanceUpdate(fromPlayer, fromBank, "Transfer");
+		VRP_ApplyBankBalanceUpdate(fromPlayer, fromBank, reason);
 	}
 	if (VRP_IsPlayerSessionValid(toPlayer, toToken)
 		&& VRP_IsCharacterLoaded(toPlayer)
 		&& VRP_GetCharacterID(toPlayer) == toCharacterId
 		&& VRP_IsEconomyLoaded(toPlayer))
 	{
-		VRP_ApplyBankBalanceUpdate(toPlayer, toBank, "Transfer");
+		VRP_ApplyBankBalanceUpdate(toPlayer, toBank, reason);
 	}
 	return 1;
 }
