@@ -106,7 +106,7 @@ static stock VRP_Internal_SaveMetaKey(playerid, slot, bool:oldUsed, const key[],
 		"INSERT INTO `vrp_character_metadata` (`character_id`, `meta_key`, `meta_value`) VALUES (%d, '%e', '%e') ON DUPLICATE KEY UPDATE `meta_value` = '%e'",
 		VRP_GetCharacterID(playerid), key, value, value
 	);
-	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnMetaSaved", "ddddbsss",
+	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnMetaSaved", "dddddsss",
 		playerid, VRP_GetPlayerSessionToken(playerid), VRP_GetCharacterID(playerid),
 		slot, oldUsed, key, value, oldValue);
 }
