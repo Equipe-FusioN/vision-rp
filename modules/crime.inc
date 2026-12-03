@@ -24,6 +24,7 @@ forward VRP_OnVehicleChopCompleted(playerid, gameVehId, model);
 
 stock VRP_RegisterRobberyPoint(const name[], Float:x, Float:y, Float:z, cooldownSec = 900)
 {
+	if (cooldownSec < 0) return -1;
 	for (new i = 0; i < VRP_MAX_ROBBERY_POINTS; i++)
 	{
 		if (!RobberyPoints[i][robExists])
@@ -44,7 +45,7 @@ stock VRP_RegisterRobberyPoint(const name[], Float:x, Float:y, Float:z, cooldown
 
 stock bool:VRP_StartRobbery(playerid, robberyId, durationMs = 30000)
 {
-	if (!VRP_IsCharacterLoaded(playerid)) return false;
+	if (!VRP_IsCharacterLoaded(playerid) || durationMs <= 0) return false;
 	if (robberyId < 0 || robberyId >= VRP_MAX_ROBBERY_POINTS || !RobberyPoints[robberyId][robExists]) return false;
 	if (RobberyPoints[robberyId][robInProgress] || gettime() < RobberyPoints[robberyId][robNextAvailableTime]) return false;
 
@@ -76,7 +77,7 @@ public VRP_Internal_FinishRobbery(playerid, robberyId, sessionToken)
 // Desmanche de Veículo
 stock bool:VRP_StartVehicleChop(playerid, gameVehId, durationMs = 20000)
 {
-	if (!VRP_IsCharacterLoaded(playerid) || !IsValidVehicle(gameVehId)) return false;
+	if (!VRP_IsCharacterLoaded(playerid) || durationMs <= 0 || !IsValidVehicle(gameVehId)) return false;
 
 	SetTimerEx("VRP_Internal_FinishChop", durationMs, false, "ddddd",
 		playerid, gameVehId, GetVehicleModel(gameVehId),
