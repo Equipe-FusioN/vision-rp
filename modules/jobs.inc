@@ -139,7 +139,7 @@ static stock VRP_Internal_SaveJobProgress(playerid, jobId, level, xp, payout, xp
 
 	new query[384];
 	mysql_format(VRP_GetDatabase(), query, sizeof(query),
-		"CALL \`vrp_complete_job_task\`(%d, '%e', %d, %d, %d)",
+		"CALL `vrp_complete_job_task`(%d, '%e', %d, %d, %d)",
 		PlayerJobPendingCharacter[playerid], RegisteredJobs[jobId][jDefName], level, xp, payout);
 	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnJobTaskSettled", "dddd",
 		playerid, PlayerJobPendingSession[playerid], PlayerJobPendingCharacter[playerid], jobId);
@@ -173,7 +173,7 @@ public VRP_Internal_OnJobTaskSettled(playerid, sessionToken, characterId, jobId)
 		{
 			new refresh[160];
 			mysql_format(VRP_GetDatabase(), refresh, sizeof(refresh),
-				"SELECT \`cash\` FROM \`vrp_characters\` WHERE \`id\` = %d LIMIT 1", characterId);
+				"SELECT `cash` FROM `vrp_characters` WHERE `id` = %d LIMIT 1", characterId);
 			mysql_tquery(VRP_GetDatabase(), refresh, "VRP_Internal_OnJobPayoutCacheRefresh", "ddd",
 				playerid, VRP_GetPlayerSessionToken(playerid), characterId);
 		}
@@ -413,6 +413,9 @@ hook OnPlayerConnect(playerid)
 	PlayerJobCoreLoaded[playerid] = false;
 	PlayerJobStatsLoaded[playerid] = false;
 	PlayerJobChangePending[playerid] = false;
+	// Não limpar PlayerJobTaskPending aqui: a rotina SQL pode ainda estar em
+	// andamento para o mesmo slot após uma reconexão. O callback da operação
+	// antiga libera o bloqueio quando receber a confirmação.
 
 	for (new i = 0; i < VRP_MAX_JOBS; i++)
 	{
