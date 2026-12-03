@@ -65,7 +65,7 @@ stock VRP_GetJobIdByName(const jobName[])
 	return 0;
 }
 
-// Getters Públicos
+// Getters PÃºblicos
 stock VRP_GetPlayerJob(playerid) return PlayerJobState[playerid][pJobID];
 stock bool:VRP_IsPlayerWorking(playerid) return PlayerJobState[playerid][pJobWorking];
 stock VRP_GetPlayerJobStep(playerid) return PlayerJobState[playerid][pJobStep];
@@ -110,7 +110,7 @@ stock bool:VRP_EndJobShift(playerid)
 	return true;
 }
 
-// Concluir tarefa/entrega, calcular pagamento com bônus de nível e dar XP
+// Concluir tarefa/entrega, calcular pagamento com bÃ´nus de nÃ­vel e dar XP
 stock bool:VRP_CompleteJobTask(playerid, customBonus = 0)
 {
 	if (!PlayerJobState[playerid][pJobWorking]) return false;
@@ -118,7 +118,7 @@ stock bool:VRP_CompleteJobTask(playerid, customBonus = 0)
 	new jobId = PlayerJobState[playerid][pJobID];
 	new level = VRP_GetPlayerJobLevel(playerid, jobId);
 
-	// Pagamento base + 10% por nível acima do 1 + bônus opcional
+	// Pagamento base + 10% por nÃ­vel acima do 1 + bÃ´nus opcional
 	new Float:multiplier = 1.0 + (float(level - 1) * 0.10);
 	new payout = floatround(float(RegisteredJobs[jobId][jDefBasePay]) * multiplier) + customBonus;
 	new xpGained = RegisteredJobs[jobId][jDefXpPerTask];
@@ -145,7 +145,7 @@ stock bool:VRP_CompleteJobTask(playerid, customBonus = 0)
 	return true;
 }
 
-// Definir emprego atual (ex: na Agência de Empregos)
+// Definir emprego atual (ex: na AgÃªncia de Empregos)
 stock bool:VRP_SetPlayerJob(playerid, jobId)
 {
 	if (!VRP_IsCharacterLoaded(playerid)) return false;
@@ -188,7 +188,7 @@ stock bool:VRP_StartJobShift(playerid, totalSteps = 1)
 	return true;
 }
 
-// Avançar etapa da rota (ex: carregou o caminhão -> vai para etapa 2: descarregar)
+// AvanÃ§ar etapa da rota (ex: carregou o caminhÃ£o -> vai para etapa 2: descarregar)
 stock bool:VRP_AdvanceJobStep(playerid)
 {
 	if (!PlayerJobState[playerid][pJobWorking]) return false;
@@ -198,7 +198,7 @@ stock bool:VRP_AdvanceJobStep(playerid)
 
 	if (PlayerJobState[playerid][pJobStep] > PlayerJobState[playerid][pJobTotalSteps])
 	{
-		// Concluiu todas as etapas da tarefa/rota atual e reinicia o ciclo para a próxima entrega
+		// Concluiu todas as etapas da tarefa/rota atual e reinicia o ciclo para a prÃ³xima entrega
 		VRP_CompleteJobTask(playerid);
 		PlayerJobState[playerid][pJobStep] = 1;
 	}
@@ -214,28 +214,33 @@ hook VRP_OnCharacterLoaded(playerid, characterId)
 		"SELECT `job_id` FROM `vrp_characters` WHERE `id` = %d LIMIT 1",
 		characterId
 	);
-	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnJobLoaded", "d", playerid);
+	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnJobLoaded", "ddd", playerid, VRP_GetPlayerSessionToken(playerid), characterId);
 
 	mysql_format(VRP_GetDatabase(), query, sizeof(query),
 		"SELECT `job_name`, `level`, `xp` FROM `vrp_character_jobs` WHERE `character_id` = %d",
 		characterId
 	);
-	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnJobStatsLoaded", "d", playerid);
+	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnJobStatsLoaded", "ddd", playerid, VRP_GetPlayerSessionToken(playerid), characterId);
 	return 1;
 }
 
-forward VRP_Internal_OnJobLoaded(playerid);
-public VRP_Internal_OnJobLoaded(playerid)
+forward VRP_Internal_OnJobLoaded(playerid, sessionToken, characterId);
+public VRP_Internal_OnJobLoaded(playerid, sessionToken, characterId)
 {
-	if (!IsPlayerConnected(playerid) || cache_num_rows() == 0) return 0;
+	if (!VRP_IsPlayerSessionValid(playerid, sessionToken)
+		|| !VRP_IsCharacterLoaded(playerid)
+		|| VRP_GetCharacterID(playerid) != characterId
+		|| cache_num_rows() == 0) return 0;
 	cache_get_value_name_int(0, "job_id", PlayerJobState[playerid][pJobID]);
 	return 1;
 }
 
-forward VRP_Internal_OnJobStatsLoaded(playerid);
-public VRP_Internal_OnJobStatsLoaded(playerid)
+forward VRP_Internal_OnJobStatsLoaded(playerid, sessionToken, characterId);
+public VRP_Internal_OnJobStatsLoaded(playerid, sessionToken, characterId)
 {
-	if (!IsPlayerConnected(playerid)) return 0;
+	if (!VRP_IsPlayerSessionValid(playerid, sessionToken)
+		|| !VRP_IsCharacterLoaded(playerid)
+		|| VRP_GetCharacterID(playerid) != characterId) return 0;
 
 	new rows = cache_num_rows();
 	for (new i = 0; i < rows; i++)
