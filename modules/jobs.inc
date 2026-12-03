@@ -27,6 +27,15 @@ static RegisteredJobs[VRP_MAX_JOBS][E_VRP_JOB_DEF];
 static PlayerJobState[MAX_PLAYERS][E_VRP_PLAYER_JOB_STATE];
 static PlayerJobLevel[MAX_PLAYERS][VRP_MAX_JOBS];
 static PlayerJobXP[MAX_PLAYERS][VRP_MAX_JOBS];
+static bool:PlayerJobCoreLoaded[MAX_PLAYERS];
+static bool:PlayerJobStatsLoaded[MAX_PLAYERS];
+
+forward VRP_OnPlayerJobsLoaded(playerid, characterId);
+stock bool:VRP_IsPlayerJobsLoaded(playerid)
+{
+	return (VRP_IsCharacterLoaded(playerid)
+		&& PlayerJobCoreLoaded[playerid] && PlayerJobStatsLoaded[playerid]);
+}
 
 // Callbacks Headless para o Gamemode (BRC)
 forward VRP_OnPlayerJobChanged(playerid, newJobId, oldJobId);
@@ -66,19 +75,32 @@ stock VRP_GetJobIdByName(const jobName[])
 }
 
 // Getters Públicos
-stock VRP_GetPlayerJob(playerid) return PlayerJobState[playerid][pJobID];
-stock bool:VRP_IsPlayerWorking(playerid) return PlayerJobState[playerid][pJobWorking];
-stock VRP_GetPlayerJobStep(playerid) return PlayerJobState[playerid][pJobStep];
+stock VRP_GetPlayerJob(playerid)
+{
+	if (!VRP_IsPlayerJobsLoaded(playerid)) return 0;
+	return PlayerJobState[playerid][pJobID];
+}
+
+stock bool:VRP_IsPlayerWorking(playerid)
+{
+	return (VRP_IsPlayerJobsLoaded(playerid) && PlayerJobState[playerid][pJobWorking]);
+}
+
+stock VRP_GetPlayerJobStep(playerid)
+{
+	if (!VRP_IsPlayerJobsLoaded(playerid)) return 0;
+	return PlayerJobState[playerid][pJobStep];
+}
 
 stock VRP_GetPlayerJobLevel(playerid, jobId)
 {
-	if (jobId <= 0 || jobId >= VRP_MAX_JOBS) return 1;
+	if (!VRP_IsPlayerJobsLoaded(playerid) || jobId <= 0 || jobId >= VRP_MAX_JOBS) return 0;
 	return (PlayerJobLevel[playerid][jobId] < 1) ? 1 : PlayerJobLevel[playerid][jobId];
 }
 
 stock VRP_GetPlayerJobXP(playerid, jobId)
 {
-	if (jobId <= 0 || jobId >= VRP_MAX_JOBS) return 0;
+	if (!VRP_IsPlayerJobsLoaded(playerid) || jobId <= 0 || jobId >= VRP_MAX_JOBS) return 0;
 	return PlayerJobXP[playerid][jobId];
 }
 
@@ -96,7 +118,7 @@ static stock VRP_Internal_SaveJobProgress(playerid, jobId)
 // Encerrar expediente
 stock bool:VRP_EndJobShift(playerid)
 {
-	if (!PlayerJobState[playerid][pJobWorking]) return false;
+	if (!VRP_IsPlayerJobsLoaded(playerid) || !PlayerJobState[playerid][pJobWorking]) return false;
 
 	new jobId = PlayerJobState[playerid][pJobID];
 	new deliveries = PlayerJobState[playerid][pJobDeliveriesCount];
@@ -113,7 +135,7 @@ stock bool:VRP_EndJobShift(playerid)
 // Concluir tarefa/entrega, calcular pagamento com bônus de nível e dar XP
 stock bool:VRP_CompleteJobTask(playerid, customBonus = 0)
 {
-	if (!PlayerJobState[playerid][pJobWorking]) return false;
+	if (!VRP_IsPlayerJobsLoaded(playerid) || !PlayerJobState[playerid][pJobWorking]) return false;
 
 	new jobId = PlayerJobState[playerid][pJobID];
 	new level = VRP_GetPlayerJobLevel(playerid, jobId);
@@ -148,7 +170,7 @@ stock bool:VRP_CompleteJobTask(playerid, customBonus = 0)
 // Definir emprego atual (ex: na Agência de Empregos)
 stock bool:VRP_SetPlayerJob(playerid, jobId)
 {
-	if (!VRP_IsCharacterLoaded(playerid)) return false;
+	if (!VRP_IsPlayerJobsLoaded(playerid)) return false;
 	if (jobId < 0 || jobId >= VRP_MAX_JOBS) return false;
 	if (jobId > 0 && !RegisteredJobs[jobId][jDefExists]) return false;
 
@@ -191,7 +213,7 @@ stock bool:VRP_StartJobShift(playerid, totalSteps = 1)
 // Avançar etapa da rota (ex: carregou o caminhão -> vai para etapa 2: descarregar)
 stock bool:VRP_AdvanceJobStep(playerid)
 {
-	if (!PlayerJobState[playerid][pJobWorking]) return false;
+	if (!VRP_IsPlayerJobsLoaded(playerid) || !PlayerJobState[playerid][pJobWorking]) return false;
 
 	new jobId = PlayerJobState[playerid][pJobID];
 	PlayerJobState[playerid][pJobStep]++;
@@ -229,9 +251,11 @@ public VRP_Internal_OnJobLoaded(playerid, sessionToken, characterId)
 {
 	if (!VRP_IsPlayerSessionValid(playerid, sessionToken)
 		|| !VRP_IsCharacterLoaded(playerid)
-		|| VRP_GetCharacterID(playerid) != characterId
-		|| cache_num_rows() == 0) return 0;
-	cache_get_value_name_int(0, "job_id", PlayerJobState[playerid][pJobID]);
+		|| VRP_GetCharacterID(playerid) != characterId) return 0;
+	if (cache_num_rows() > 0)
+		cache_get_value_name_int(0, "job_id", PlayerJobState[playerid][pJobID]);
+	PlayerJobCoreLoaded[playerid] = true;
+	VRP_Internal_CheckJobsLoaded(playerid, characterId);
 	return 1;
 }
 
@@ -242,6 +266,11 @@ public VRP_Internal_OnJobStatsLoaded(playerid, sessionToken, characterId)
 		|| !VRP_IsCharacterLoaded(playerid)
 		|| VRP_GetCharacterID(playerid) != characterId) return 0;
 
+	for (new j = 0; j < VRP_MAX_JOBS; j++)
+	{
+		PlayerJobLevel[playerid][j] = 1;
+		PlayerJobXP[playerid][j] = 0;
+	}
 	new rows = cache_num_rows();
 	for (new i = 0; i < rows; i++)
 	{
@@ -257,13 +286,25 @@ public VRP_Internal_OnJobStatsLoaded(playerid, sessionToken, characterId)
 			PlayerJobXP[playerid][jobId] = xp;
 		}
 	}
+	PlayerJobStatsLoaded[playerid] = true;
+	VRP_Internal_CheckJobsLoaded(playerid, characterId);
 	return 1;
+}
+
+static stock VRP_Internal_CheckJobsLoaded(playerid, characterId)
+{
+	if (PlayerJobCoreLoaded[playerid] && PlayerJobStatsLoaded[playerid])
+	{
+		CallLocalFunction("VRP_OnPlayerJobsLoaded", "dd", playerid, characterId);
+	}
 }
 
 hook OnPlayerConnect(playerid)
 {
 	static const empty_job[E_VRP_PLAYER_JOB_STATE];
 	PlayerJobState[playerid] = empty_job;
+	PlayerJobCoreLoaded[playerid] = false;
+	PlayerJobStatsLoaded[playerid] = false;
 
 	for (new i = 0; i < VRP_MAX_JOBS; i++)
 	{
