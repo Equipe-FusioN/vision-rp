@@ -87,8 +87,8 @@ stock bool:VRP_GiveCash(playerid, amount, const reason[] = "System")
 
 	new query[160];
 	mysql_format(VRP_GetDatabase(), query, sizeof(query),
-		"UPDATE `vrp_characters` SET `cash` = `cash` + %d WHERE `id` = %d",
-		amount, VRP_GetCharacterID(playerid)
+		"UPDATE `vrp_characters` SET `cash` = `cash` + %d WHERE `id` = %d AND `cash` <= %d",
+		amount, VRP_GetCharacterID(playerid), 2147483647 - amount
 	);
 	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnCashMutationUpdated", "ddddds",
 		playerid, VRP_GetPlayerSessionToken(playerid), VRP_GetCharacterID(playerid), amount, 1, reason);
@@ -155,8 +155,8 @@ stock bool:VRP_GiveBank(playerid, amount, const reason[] = "Bank Deposit")
 
 	new query[160];
 	mysql_format(VRP_GetDatabase(), query, sizeof(query),
-		"UPDATE `vrp_characters` SET `bank` = `bank` + %d WHERE `id` = %d",
-		amount, VRP_GetCharacterID(playerid)
+		"UPDATE `vrp_characters` SET `bank` = `bank` + %d WHERE `id` = %d AND `bank` <= %d",
+		amount, VRP_GetCharacterID(playerid), 2147483647 - amount
 	);
 	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnBankMutationUpdated", "dddddds",
 		playerid, VRP_GetPlayerSessionToken(playerid), VRP_GetCharacterID(playerid),
@@ -238,8 +238,8 @@ stock bool:VRP_TransferBank(fromPlayer, toPlayer, amount, const reason[] = "Tran
 		"UPDATE `vrp_characters` AS src "
 		"INNER JOIN `vrp_characters` AS dst ON dst.`id` = %d "
 		"SET src.`bank` = src.`bank` - %d, dst.`bank` = dst.`bank` + %d "
-		"WHERE src.`id` = %d AND src.`bank` >= %d",
-		toCharacterId, amount, amount, fromCharacterId, amount
+		"WHERE src.`id` = %d AND src.`bank` >= %d AND dst.`bank` <= %d",
+		toCharacterId, amount, amount, fromCharacterId, amount, 2147483647 - amount
 	);
 	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnBankTransferUpdated", "ddddddddds",
 		fromPlayer, toPlayer, fromCharacterId, toCharacterId,
@@ -339,8 +339,8 @@ stock bool:VRP_GiveDirtyMoney(playerid, amount, const reason[] = "Illegal Activi
 	EconomyData[playerid][ecoDirtyMoney] += amount;
 	new query[160];
 	mysql_format(VRP_GetDatabase(), query, sizeof(query),
-		"UPDATE `vrp_characters` SET `dirty_money` = `dirty_money` + %d WHERE `id` = %d",
-		amount, VRP_GetCharacterID(playerid));
+		"UPDATE `vrp_characters` SET `dirty_money` = `dirty_money` + %d WHERE `id` = %d AND `dirty_money` <= %d",
+		amount, VRP_GetCharacterID(playerid), 2147483647 - amount);
 	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnDirtyMoneyMutationUpdated", "ddddds",
 		playerid, VRP_GetPlayerSessionToken(playerid), VRP_GetCharacterID(playerid), amount, 1, reason);
 	CallLocalFunction("VRP_OnDirtyMoneyChanged", "ddds", playerid, EconomyData[playerid][ecoDirtyMoney], old, reason);
