@@ -241,6 +241,8 @@ stock bool:VRP_CompleteJobTask(playerid, customBonus = 0)
 	if (payout < 0 || payout > 2147483647) return false;
 
 	new xpGained = RegisteredJobs[jobId][jDefXpPerTask];
+	if (PlayerJobXP[playerid][jobId] > (2147483647 - xpGained)
+		|| RegisteredJobs[jobId][jDefXpPerLevel] > (2147483647 / level)) return false;
 	new nextXP = PlayerJobXP[playerid][jobId] + xpGained;
 	new nextLevel = level;
 	new bool:leveledUp = false;
@@ -248,6 +250,7 @@ stock bool:VRP_CompleteJobTask(playerid, customBonus = 0)
 	if (nextXP >= reqXp)
 	{
 		nextXP -= reqXp;
+		if (nextLevel >= 65535) return false;
 		nextLevel++;
 		leveledUp = true;
 	}
