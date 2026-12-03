@@ -50,14 +50,25 @@ stock VRP_RegisterGarage(const name[], type, Float:x, Float:y, Float:z, Float:sp
 
 stock VRP_GetPlayerNearestGarage(playerid, Float:range = 3.0)
 {
+	if (!IsPlayerConnected(playerid)) return -1;
+
+	new nearestGarage = -1;
+	new Float:nearestDistance = 999999.0;
 	for (new i = 0; i < VRP_MAX_GARAGES; i++)
 	{
-		if (RegisteredGarages[i][garExists] && IsPlayerInRangeOfPoint(playerid, range, RegisteredGarages[i][garX], RegisteredGarages[i][garY], RegisteredGarages[i][garZ]))
+		if (RegisteredGarages[i][garExists]
+			&& IsPlayerInRangeOfPoint(playerid, range, RegisteredGarages[i][garX], RegisteredGarages[i][garY], RegisteredGarages[i][garZ]))
 		{
-			return i;
+			new Float:distance = GetPlayerDistanceFromPoint(playerid,
+				RegisteredGarages[i][garX], RegisteredGarages[i][garY], RegisteredGarages[i][garZ]);
+			if (distance < nearestDistance)
+			{
+				nearestDistance = distance;
+				nearestGarage = i;
+			}
 		}
 	}
-	return -1;
+	return nearestGarage;
 }
 
 stock bool:VRP_GetGarageSpawnPos(garageId, &Float:x, &Float:y, &Float:z, &Float:a)
