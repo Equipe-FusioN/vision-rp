@@ -47,6 +47,7 @@ forward VRP_OnJobTaskCompleted(playerid, jobId, payout, xpGained, bool:leveledUp
 // Registrar um novo emprego civil (chamado no OnGameModeInit)
 stock VRP_RegisterJob(const jobName[], basePay = 250, xpPerTask = 10, xpPerLevel = 100)
 {
+	if (!strlen(jobName) || basePay < 0 || xpPerTask < 0 || xpPerLevel <= 0) return -1;
 	for (new i = 1; i < VRP_MAX_JOBS; i++) // 0 = Desempregado
 	{
 		if (!RegisteredJobs[i][jDefExists])
