@@ -133,7 +133,7 @@ public VRP_Internal_OnPlayerFactionChanged(playerid, sessionToken, characterId, 
 
 stock VRP_SetPlayerDuty(playerid, bool:onDuty)
 {
-	if (!VRP_IsPlayerFactionLoaded(playerid) || PlayerFaction[playerid] <= 0) return 0;
+	if (!VRP_IsPlayerFactionLoaded(playerid) || PlayerFactionMutationPending[playerid] || PlayerFaction[playerid] <= 0) return 0;
 	PlayerOnDuty[playerid] = onDuty;
 	CallLocalFunction("VRP_OnPlayerDutyChanged", "db", playerid, onDuty);
 	return 1;
