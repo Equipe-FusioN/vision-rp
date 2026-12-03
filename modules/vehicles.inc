@@ -377,7 +377,7 @@ public VRP_Intern_OnOwnedVehicleSaved(vrpVehId, vehicleDbId)
 		|| !Iter_Contains(VRP_SpawnedVehicles, vrpVehId)
 		|| VehicleData[vrpVehId][vehDbID] != vehicleDbId) return 0;
 
-	new bool:success = (cache_errno() == 0);
+	new bool:success = (mysql_errno(VRP_GetDatabase()) == 0);
 	VehicleSavePending[vrpVehId] = false;
 	CallLocalFunction("VRP_OnVehicleSaveResult", "dd", vrpVehId, success);
 	if (VehicleDespawnPending[vrpVehId])
