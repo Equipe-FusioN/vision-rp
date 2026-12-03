@@ -41,6 +41,7 @@ forward VRP_OnInventoryUpdated(playerid);
 forward VRP_OnInventoryLoaded(playerid, characterId);
 forward VRP_OnInventoryPendingItemFailed(playerid, const itemName[], amount);
 forward VRP_OnInventoryAsyncGiveResult(playerid, requestId, sessionToken, characterId, bool:success);
+forward VRP_OnInventoryMutationResult(playerid, characterId, slot, bool:success);
 
 stock bool:VRP_IsInventoryLoaded(playerid)
 {
@@ -122,9 +123,10 @@ stock bool:VRP_GiveItem(playerid, const itemName[], amount = 1, const metadata[]
 			if (PlayerInventory[playerid][i][slotUsed] && PlayerInventory[playerid][i][slotItemId] == itemId && PlayerInventory[playerid][i][slotMetadata][0] == '\0')
 			{
 				if (PlayerInventory[playerid][i][slotAmount] > (2147483647 - amount)) return false;
+				new oldAmount = PlayerInventory[playerid][i][slotAmount];
 				PlayerInventory[playerid][i][slotAmount] += amount;
-				VRP_Internal_SaveSlot(playerid, i);
-				CallLocalFunction("VRP_OnInventoryUpdated", "d", playerid);
+				VRP_Internal_SaveSlot(playerid, i, true, itemId, oldAmount, "");
+
 				return true;
 			}
 		}
@@ -140,8 +142,8 @@ stock bool:VRP_GiveItem(playerid, const itemName[], amount = 1, const metadata[]
 			PlayerInventory[playerid][i][slotAmount] = amount;
 			format(PlayerInventory[playerid][i][slotMetadata], 128, "%s", metadata);
 
-			VRP_Internal_SaveSlot(playerid, i);
-			CallLocalFunction("VRP_OnInventoryUpdated", "d", playerid);
+			VRP_Internal_SaveSlot(playerid, i, false, 0, 0, "");
+
 			return true;
 		}
 	}
@@ -296,18 +298,16 @@ stock bool:VRP_RemoveItemFromSlot(playerid, slot, amount = 1)
 	if (slot < 0 || slot >= VRP_DEFAULT_INV_SLOTS || !PlayerInventory[playerid][slot][slotUsed]) return false;
 	if (amount <= 0 || PlayerInventory[playerid][slot][slotAmount] < amount) return false;
 
+	new oldItemId = PlayerInventory[playerid][slot][slotItemId];
+	new oldAmount = PlayerInventory[playerid][slot][slotAmount];
+	new oldMetadata[128];
+	format(oldMetadata, sizeof(oldMetadata), "%s", PlayerInventory[playerid][slot][slotMetadata]);
+
 	PlayerInventory[playerid][slot][slotAmount] -= amount;
 	if (PlayerInventory[playerid][slot][slotAmount] <= 0)
-	{
 		PlayerInventory[playerid][slot][slotUsed] = false;
-		VRP_Internal_DeleteSlot(playerid, slot);
-	}
-	else
-	{
-		VRP_Internal_SaveSlot(playerid, slot);
-	}
 
-	CallLocalFunction("VRP_OnInventoryUpdated", "d", playerid);
+	VRP_Internal_SaveSlot(playerid, slot, true, oldItemId, oldAmount, oldMetadata);
 	return true;
 }
 
@@ -352,26 +352,62 @@ stock bool:VRP_GetInventorySlotData(playerid, slot, itemName[], len = sizeof(ite
 	return true;
 }
 
-static stock VRP_Internal_SaveSlot(playerid, slot)
+static stock VRP_Internal_SaveSlot(playerid, slot, bool:oldUsed, oldItemId, oldAmount, const oldMetadata[])
 {
-	new itemId = PlayerInventory[playerid][slot][slotItemId];
+	if (InventoryMutationPending[playerid]) return 0;
+	InventoryMutationPending[playerid] = true;
 	new query[1024];
-	mysql_format(VRP_GetDatabase(), query, sizeof(query),
-		"INSERT INTO `vrp_character_inventory` (`character_id`, `slot`, `item_name`, `amount`, `metadata`) VALUES (%d, %d, '%e', %d, '%e') ON DUPLICATE KEY UPDATE `item_name` = '%e', `amount` = %d, `metadata` = '%e'",
-		VRP_GetCharacterID(playerid), slot, RegisteredItems[itemId][defName], PlayerInventory[playerid][slot][slotAmount], PlayerInventory[playerid][slot][slotMetadata],
-		RegisteredItems[itemId][defName], PlayerInventory[playerid][slot][slotAmount], PlayerInventory[playerid][slot][slotMetadata]
-	);
-	mysql_tquery(VRP_GetDatabase(), query);
+	if (PlayerInventory[playerid][slot][slotUsed])
+	{
+		new itemId = PlayerInventory[playerid][slot][slotItemId];
+		mysql_format(VRP_GetDatabase(), query, sizeof(query),
+			"INSERT INTO `vrp_character_inventory` (`character_id`, `slot`, `item_name`, `amount`, `metadata`) VALUES (%d, %d, '%e', %d, '%e') ON DUPLICATE KEY UPDATE `item_name` = '%e', `amount` = %d, `metadata` = '%e'",
+			VRP_GetCharacterID(playerid), slot, RegisteredItems[itemId][defName],
+			PlayerInventory[playerid][slot][slotAmount], PlayerInventory[playerid][slot][slotMetadata],
+			RegisteredItems[itemId][defName], PlayerInventory[playerid][slot][slotAmount], PlayerInventory[playerid][slot][slotMetadata]);
+	}
+	else
+	{
+		mysql_format(VRP_GetDatabase(), query, sizeof(query),
+			"DELETE FROM `vrp_character_inventory` WHERE `character_id` = %d AND `slot` = %d",
+			VRP_GetCharacterID(playerid), slot);
+	}
+	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnInventorySlotSaved", "ddddddds",
+		playerid, VRP_GetPlayerSessionToken(playerid), VRP_GetCharacterID(playerid),
+		slot, oldUsed, oldItemId, oldAmount, oldMetadata);
+	return 1;
 }
 
-static stock VRP_Internal_DeleteSlot(playerid, slot)
+forward VRP_Internal_OnInventorySlotSaved(playerid, sessionToken, characterId, slot, bool:oldUsed, oldItemId, oldAmount, const oldMetadata[]);
+public VRP_Internal_OnInventorySlotSaved(playerid, sessionToken, characterId, slot, bool:oldUsed, oldItemId, oldAmount, const oldMetadata[])
 {
-	new query[160];
-	mysql_format(VRP_GetDatabase(), query, sizeof(query),
-		"DELETE FROM `vrp_character_inventory` WHERE `character_id` = %d AND `slot` = %d",
-		VRP_GetCharacterID(playerid), slot
-	);
-	mysql_tquery(VRP_GetDatabase(), query);
+	new bool:success = (cache_errno() == 0);
+	if (VRP_IsPlayerSessionValid(playerid, sessionToken)
+		&& VRP_IsCharacterLoaded(playerid) && VRP_GetCharacterID(playerid) == characterId)
+	{
+		InventoryMutationPending[playerid] = false;
+		if (!success && slot >= 0 && slot < VRP_DEFAULT_INV_SLOTS)
+		{
+			PlayerInventory[playerid][slot][slotUsed] = oldUsed;
+			PlayerInventory[playerid][slot][slotItemId] = oldItemId;
+			PlayerInventory[playerid][slot][slotAmount] = oldAmount;
+			format(PlayerInventory[playerid][slot][slotMetadata], 128, "%s", oldMetadata);
+		}
+		CallLocalFunction("VRP_OnInventoryUpdated", "d", playerid);
+		CallLocalFunction("VRP_OnInventoryMutationResult", "dddd", playerid, characterId, slot, success);
+	}
+	else if (VRP_IsCharacterLoaded(playerid) && VRP_GetCharacterID(playerid) == characterId
+		&& VRP_IsInventoryLoaded(playerid) && slot >= 0 && slot < VRP_DEFAULT_INV_SLOTS)
+	{
+		InventoryMutationPending[playerid] = true;
+		new query[192];
+		mysql_format(VRP_GetDatabase(), query, sizeof(query),
+			"SELECT item_name, amount, metadata FROM vrp_character_inventory WHERE character_id = %d AND slot = %d LIMIT 1",
+			characterId, slot);
+		mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnInventoryAsyncGiveReconciled", "dddd",
+			playerid, VRP_GetPlayerSessionToken(playerid), characterId, slot);
+	}
+	return success;
 }
 
 hook VRP_OnCharacterLoaded(playerid, characterId)
