@@ -34,6 +34,7 @@ static PendingInventoryItems[MAX_PLAYERS][VRP_MAX_PENDING_INVENTORY_ITEMS][E_VRP
 static PendingInventoryItemCount[MAX_PLAYERS];
 static bool:InventoryLoaded[MAX_PLAYERS];
 static bool:InventoryMutationPending[MAX_PLAYERS];
+static bool:InventoryLoadCallbackPending[MAX_PLAYERS];
 
 // Callbacks Headless
 forward VRP_OnItemUsed(playerid, slot, const itemName[], const metadata[]);
@@ -399,6 +400,12 @@ static stock VRP_Internal_ProcessPendingItems(playerid)
 		if (VRP_GiveItem(playerid, itemName, amount, metadata)) return 1;
 		CallLocalFunction("VRP_OnInventoryPendingItemFailed", "dsd", playerid, itemName, amount);
 	}
+	if (InventoryLoadCallbackPending[playerid])
+	{
+		InventoryLoadCallbackPending[playerid] = false;
+		CallLocalFunction("VRP_OnInventoryLoaded", "dd", playerid, VRP_GetCharacterID(playerid));
+		CallLocalFunction("VRP_OnInventoryUpdated", "d", playerid);
+	}
 	return 1;
 }
 
@@ -479,11 +486,16 @@ public VRP_Internal_OnInvLoaded(playerid, sessionToken, characterId)
 	}
 
 	InventoryLoaded[playerid] = true;
-
-	VRP_Internal_ProcessPendingItems(playerid);
-
-	CallLocalFunction("VRP_OnInventoryLoaded", "dd", playerid, characterId);
-	CallLocalFunction("VRP_OnInventoryUpdated", "d", playerid);
+	if (PendingInventoryItemCount[playerid] > 0)
+	{
+		InventoryLoadCallbackPending[playerid] = true;
+		VRP_Internal_ProcessPendingItems(playerid);
+	}
+	else
+	{
+		CallLocalFunction("VRP_OnInventoryLoaded", "dd", playerid, characterId);
+		CallLocalFunction("VRP_OnInventoryUpdated", "d", playerid);
+	}
 	return 1;
 }
 
@@ -495,6 +507,7 @@ hook OnPlayerConnect(playerid)
 	}
 	InventoryLoaded[playerid] = false;
 	InventoryMutationPending[playerid] = false;
+	InventoryLoadCallbackPending[playerid] = false;
 	PendingInventoryItemCount[playerid] = 0;
 	return 1;
 }
