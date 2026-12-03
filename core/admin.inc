@@ -17,6 +17,13 @@ enum E_VRP_REPORT_DATA
 
 static bool:PlayerAdminDuty[MAX_PLAYERS];
 static PlayerAdminJailSec[MAX_PLAYERS];
+static bool:PlayerAdminJailLoaded[MAX_PLAYERS];
+
+forward VRP_OnPlayerAdminJailLoaded(playerid, characterId);
+stock bool:VRP_IsPlayerAdminJailLoaded(playerid)
+{
+	return (VRP_IsCharacterLoaded(playerid) && PlayerAdminJailLoaded[playerid]);
+}
 static ReportList[VRP_MAX_REPORTS][E_VRP_REPORT_DATA];
 
 // Callbacks Headless
@@ -90,7 +97,7 @@ stock VRP_AddAccountWarn(targetAccountId, adminAccountId, const reason[])
 // Prisão Administrativa (Admin Jail)
 stock bool:VRP_SetPlayerAdminJail(playerid, seconds, const reason[] = "Rule Violation")
 {
-	if (!VRP_IsCharacterLoaded(playerid) || seconds <= 0) return false;
+	if (!VRP_IsPlayerAdminJailLoaded(playerid) || seconds <= 0) return false;
 
 	PlayerAdminJailSec[playerid] = seconds;
 
@@ -105,11 +112,15 @@ stock bool:VRP_SetPlayerAdminJail(playerid, seconds, const reason[] = "Rule Viol
 	return true;
 }
 
-stock VRP_GetPlayerAdminJailTime(playerid) return PlayerAdminJailSec[playerid];
+stock VRP_GetPlayerAdminJailTime(playerid)
+{
+	if (!VRP_IsPlayerAdminJailLoaded(playerid)) return 0;
+	return PlayerAdminJailSec[playerid];
+}
 
 ptask VRP_AdminJailTick[1000](playerid)
 {
-	if (!VRP_IsCharacterLoaded(playerid) || PlayerAdminJailSec[playerid] <= 0) return;
+	if (!VRP_IsPlayerAdminJailLoaded(playerid) || PlayerAdminJailSec[playerid] <= 0) return;
 
 	PlayerAdminJailSec[playerid]--;
 	if (PlayerAdminJailSec[playerid] <= 0)
@@ -194,6 +205,8 @@ public VRP_Internal_OnAdminJailLoad(playerid, sessionToken, characterId)
 		|| VRP_GetCharacterID(playerid) != characterId
 		|| cache_num_rows() == 0) return 0;
 	cache_get_value_name_int(0, "admin_jail_sec", PlayerAdminJailSec[playerid]);
+	PlayerAdminJailLoaded[playerid] = true;
+	CallLocalFunction("VRP_OnPlayerAdminJailLoaded", "dd", playerid, characterId);
 
 	if (PlayerAdminJailSec[playerid] > 0)
 	{
@@ -206,12 +219,13 @@ hook OnPlayerConnect(playerid)
 {
 	PlayerAdminDuty[playerid] = false;
 	PlayerAdminJailSec[playerid] = 0;
+	PlayerAdminJailLoaded[playerid] = false;
 	return 1;
 }
 
 hook OnPlayerDisconnect(playerid, reason)
 {
-	if (VRP_IsCharacterLoaded(playerid) && PlayerAdminJailSec[playerid] > 0)
+	if (VRP_IsPlayerAdminJailLoaded(playerid) && PlayerAdminJailSec[playerid] > 0)
 	{
 		new query[160];
 		mysql_format(VRP_GetDatabase(), query, sizeof(query),
