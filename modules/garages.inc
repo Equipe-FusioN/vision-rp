@@ -164,7 +164,12 @@ stock bool:VRP_ReleaseImpoundedVehicle(playerid, vehDbId, fineAmount)
 forward VRP_Internal_OnVehicleReleased(playerid, vehDbId, sessionToken, characterId, fineAmount);
 public VRP_Internal_OnVehicleReleased(playerid, vehDbId, sessionToken, characterId, fineAmount)
 {
-	if (cache_affected_rows() <= 0) return 0;
+	if (cache_affected_rows() <= 0)
+	{
+		if (VRP_IsPlayerSessionValid(playerid, sessionToken))
+			CallLocalFunction("VRP_OnVehicleReleaseResult", "ddd", playerid, vehDbId, 0);
+		return 0;
+	}
 
 	new query[192];
 	mysql_format(VRP_GetDatabase(), query, sizeof(query),
@@ -182,7 +187,12 @@ public VRP_Internal_OnVehicleReleased(playerid, vehDbId, sessionToken, character
 forward VRP_Internal_OnVehicleReleaseFetched(playerid, vehDbId, sessionToken, characterId, fineAmount);
 public VRP_Internal_OnVehicleReleaseFetched(playerid, vehDbId, sessionToken, characterId, fineAmount)
 {
-	if (cache_num_rows() == 0) return 0;
+	if (cache_num_rows() == 0)
+	{
+		if (VRP_IsPlayerSessionValid(playerid, sessionToken))
+			CallLocalFunction("VRP_OnVehicleReleaseResult", "ddd", playerid, vehDbId, 0);
+		return 0;
+	}
 
 	new newBank;
 	cache_get_value_name_int(0, "bank", newBank);
@@ -207,5 +217,6 @@ public VRP_Internal_OnVehicleReleaseFetched(playerid, vehDbId, sessionToken, cha
 	// Atualiza o cache pelo valor persistido, sem realizar um segundo débito.
 	VRP_ApplyBankBalanceUpdate(playerid, newBank, "Vehicle Impound Release");
 	CallLocalFunction("VRP_OnVehReleasedFromImpound", "ddd", playerid, vehDbId, fineAmount);
+	CallLocalFunction("VRP_OnVehicleReleaseResult", "ddd", playerid, vehDbId, 1);
 	return 1;
 }
