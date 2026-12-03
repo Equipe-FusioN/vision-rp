@@ -29,6 +29,7 @@ new Iterator:VRP_ActiveChars<MAX_PLAYERS>;
 forward VRP_OnCharacterCreated(playerid, characterId);
 forward VRP_OnCharacterCreationFailed(playerid);
 forward VRP_OnCharacterNotFound(playerid);
+forward VRP_OnCharacterLoadFailed(playerid);
 forward VRP_OnCharacterLoaded(playerid, characterId);
 forward VRP_OnCharacterSaved(playerid, characterId);
 
@@ -159,12 +160,20 @@ public VRP_Internal_OnCharLoad(playerid, sessionToken, accountId)
 	cache_get_value_name_float(0, "health", CharacterData[playerid][charHealth]);
 	cache_get_value_name_float(0, "armour", CharacterData[playerid][charArmour]);
 
+	if (!SetPlayerName(playerid, CharacterData[playerid][charName]))
+	{
+		CharacterData[playerid][charID] = 0;
+		CharacterData[playerid][charPending] = false;
+		CharacterData[playerid][charLoaded] = false;
+		CallLocalFunction("VRP_OnCharacterLoadFailed", "d", playerid);
+		return 1;
+	}
+
 	CharacterData[playerid][charSessionToken] = sessionToken;
 	CharacterData[playerid][charPending] = false;
 	CharacterData[playerid][charLoaded] = true;
 	Iter_Add(VRP_ActiveChars, playerid);
 
-	SetPlayerName(playerid, CharacterData[playerid][charName]);
 	SetPlayerSkin(playerid, CharacterData[playerid][charSkin]);
 
 	CallLocalFunction("VRP_OnCharacterLoaded", "dd", playerid, CharacterData[playerid][charID]);
