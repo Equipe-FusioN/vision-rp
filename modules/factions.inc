@@ -110,7 +110,7 @@ stock bool:VRP_SetPlayerFaction(playerid, factionId, rank = 0)
 forward VRP_Intern_OnPlayerGroupChange(playerid, sessionToken, characterId, oldFaction, oldRank, bool:oldDuty, newFaction, newRank);
 public VRP_Intern_OnPlayerGroupChange(playerid, sessionToken, characterId, oldFaction, oldRank, bool:oldDuty, newFaction, newRank)
 {
-	new bool:success = (cache_errno() == 0);
+	new bool:success = (mysql_errno(VRP_GetDatabase()) == 0);
 	if (VRP_IsPlayerSessionValid(playerid, sessionToken)
 		&& VRP_IsCharacterLoaded(playerid) && VRP_GetCharacterID(playerid) == characterId)
 	{
