@@ -155,7 +155,7 @@ stock bool:VRP_TakeItemFromTrunk(vrpVehId, slot, amount = 1)
 			"UPDATE `vrp_vehicle_trunks` SET `amount` = %d WHERE `vehicle_id` = %d AND `slot` = %d",
 			VehicleTrunk[vrpVehId][slot][tSlotAmount], VehicleData[vrpVehId][vehDbID], slot);
 	VehicleTrunkMutationPending[vrpVehId] = true;
-	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnTrunkMutationSaved", "ddddss",
+	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnTrunkMutationSaved", "dddss",
 		VehicleData[vrpVehId][vehDbID], slot, oldAmount, amount, itemName, metadata);
 	return true;
 }
@@ -390,10 +390,10 @@ stock bool:VRP_ToggleVehicleLock(vrpVehId)
 	return true;
 }
 
-forward VRP_Internal_OnTrunkMutationSaved(vehicleDbId, slot, oldAmount, removedAmount, const itemName[], const metadata[]);
-public VRP_Internal_OnTrunkMutationSaved(vehicleDbId, slot, oldAmount, removedAmount, const itemName[], const metadata[])
+forward VRP_Internal_OnTrunkMutationSaved(vehicleDbId, slot, oldAmount, const itemName[], const metadata[]);
+public VRP_Internal_OnTrunkMutationSaved(vehicleDbId, slot, oldAmount, const itemName[], const metadata[])
 {
-	new bool:success = (cache_errno() == 0);
+	new bool:success = (cache_affected_rows() > 0);
 	foreach (new i : VRP_SpawnedVehicles)
 	{
 		if (VehicleData[i][vehDbID] != vehicleDbId) continue;
@@ -435,7 +435,7 @@ stock bool:VRP_PutItemInTrunk(vrpVehId, const itemName[], amount = 1, const meta
                 "INSERT INTO vrp_vehicle_trunks (vehicle_id, slot, item_name, amount, metadata) VALUES (%d, %d, '%e', %d, '%e')",
             VehicleData[vrpVehId][vehDbID], i, itemName, amount, metadata);
             VehicleTrunkMutationPending[vrpVehId] = true;
-            mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnTrunkMutationSaved", "ddddss",
+            mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnTrunkMutationSaved", "dddss",
                 VehicleData[vrpVehId][vehDbID], i, 0, 0, itemName, metadata);
             return true;
         }
