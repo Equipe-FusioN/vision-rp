@@ -289,6 +289,7 @@ public VRP_Internal_OnInventoryAsyncGiveReconciled(playerid, sessionToken, chara
 		}
 	}
 	CallLocalFunction("VRP_OnInventoryUpdated", "d", playerid);
+	VRP_Internal_ProcessPendingItems(playerid);
 	return 1;
 }
 
