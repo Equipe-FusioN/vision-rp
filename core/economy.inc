@@ -55,6 +55,18 @@ stock bool:VRP_ApplyBankBalanceUpdate(playerid, newBank, const reason[])
 	return true;
 }
 
+stock bool:VRP_ApplyCashBalanceUpdate(playerid, newCash, const reason[])
+{
+	if (!VRP_IsEconomyLoaded(playerid) || newCash < 0) return false;
+
+	new oldCash = EconomyData[playerid][ecoCash];
+	EconomyData[playerid][ecoCash] = newCash;
+	ResetPlayerMoney(playerid);
+	GivePlayerMoney(playerid, newCash);
+	CallLocalFunction("VRP_OnMoneyChanged", "ddds", playerid, newCash, oldCash, reason);
+	return true;
+}
+
 // Dinheiro em Mãos (Carteira)
 stock bool:VRP_GiveCash(playerid, amount, const reason[] = "System")
 {
