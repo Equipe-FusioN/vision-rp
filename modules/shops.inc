@@ -146,7 +146,11 @@ public VRP_Internal_OnFreeShopPurchaseChecked(playerid, sessionToken, characterI
 		return 0;
 	}
 	if (!VRP_IsPlayerSessionValid(playerid, sessionToken)
-		|| !VRP_IsCharacterLoaded(playerid) || VRP_GetCharacterID(playerid) != characterId) return 0;
+		|| !VRP_IsCharacterLoaded(playerid) || VRP_GetCharacterID(playerid) != characterId)
+	{
+		if (ShopPendingSessionToken[playerid] == sessionToken) ShopPurchasePending[playerid] = false;
+		return 0;
+	}
 	VRP_Internal_CompleteShopPurchase(playerid, sessionToken, characterId, shopId, slot, amount, totalPrice, useBank, itemName);
 	return 1;
 }
