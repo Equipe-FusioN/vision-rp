@@ -32,6 +32,7 @@ forward VRP_OnCharacterNotFound(playerid);
 forward VRP_OnCharacterLoadFailed(playerid);
 forward VRP_OnCharacterLoaded(playerid, characterId);
 forward VRP_OnCharacterSaved(playerid, characterId);
+forward VRP_OnCharacterSaveResult(playerid, characterId, bool:success);
 
 stock bool:VRP_IsCharacterLoaded(playerid)
 {
@@ -185,7 +186,7 @@ public VRP_Internal_OnCharLoad(playerid, sessionToken, accountId)
 
 stock VRP_SaveCharacter(playerid)
 {
-	if (!VRP_IsCharacterLoaded(playerid)) return 0;
+	if (!VRP_IsCharacterLoaded(playerid) || CharacterData[playerid][charPending]) return 0;
 
 	new Float:x, Float:y, Float:z, Float:a, Float:hp, Float:ap;
 	GetPlayerPos(playerid, x, y, z);
@@ -211,10 +212,24 @@ stock VRP_SaveCharacter(playerid)
 		CharacterData[playerid][charInterior], CharacterData[playerid][charVW],
 		hp, ap, CharacterData[playerid][charID]
 	);
-	mysql_tquery(VRP_GetDatabase(), query);
-
-	CallLocalFunction("VRP_OnCharacterSaved", "dd", playerid, CharacterData[playerid][charID]);
+	CharacterData[playerid][charPending] = true;
+	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnCharacterSaved", "ddd",
+		playerid, CharacterData[playerid][charSessionToken], CharacterData[playerid][charID]);
 	return 1;
+}
+
+forward VRP_Internal_OnCharacterSaved(playerid, sessionToken, characterId);
+public VRP_Internal_OnCharacterSaved(playerid, sessionToken, characterId)
+{
+	new bool:success = (cache_affected_rows() > 0);
+	if (VRP_IsPlayerSessionValid(playerid, sessionToken)
+		&& VRP_IsCharacterLoaded(playerid) && VRP_GetCharacterID(playerid) == characterId)
+	{
+		CharacterData[playerid][charPending] = false;
+		if (success) CallLocalFunction("VRP_OnCharacterSaved", "dd", playerid, characterId);
+		CallLocalFunction("VRP_OnCharacterSaveResult", "ddd", playerid, characterId, success);
+	}
+	return success;
 }
 
 ptask VRP_AutoSaveTask[VRP_AUTOSAVE_INTERVAL](playerid)
