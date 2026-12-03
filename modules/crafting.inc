@@ -76,7 +76,7 @@ stock bool:VRP_StartCrafting(playerid, recipeId)
 {
 	if (!VRP_CanPlayerCraft(playerid, recipeId)) return false;
 
-	// Consome os ingredientes do invent·rio
+	// Consome os ingredientes do invent√°rio
 	for (new i = 0; i < CraftRecipes[recipeId][recIngredientCount]; i++)
 	{
 		new reqItem[32], reqAmount;
@@ -96,17 +96,20 @@ stock bool:VRP_StartCrafting(playerid, recipeId)
 	}
 
 	PlayerCrafting[playerid] = true;
-	PlayerCraftTimer[playerid] = SetTimerEx("VRP_Internal_FinishCraft", CraftRecipes[recipeId][recCraftTimeMs], false, "dd", playerid, recipeId);
+	PlayerCraftTimer[playerid] = SetTimerEx("VRP_Internal_FinishCraft", CraftRecipes[recipeId][recCraftTimeMs], false, "ddd",
+		playerid, recipeId, VRP_GetPlayerSessionToken(playerid)
+	);
 
 	CallLocalFunction("VRP_OnCraftStarted", "ddsd", playerid, recipeId, CraftRecipes[recipeId][recResultItem], CraftRecipes[recipeId][recCraftTimeMs]);
 	return true;
 }
 
-forward VRP_Internal_FinishCraft(playerid, recipeId);
-public VRP_Internal_FinishCraft(playerid, recipeId)
+forward VRP_Internal_FinishCraft(playerid, recipeId, sessionToken);
+public VRP_Internal_FinishCraft(playerid, recipeId, sessionToken)
 {
+	if (!VRP_IsPlayerSessionValid(playerid, sessionToken)) return 0;
 	PlayerCraftTimer[playerid] = -1;
-	if (!IsPlayerConnected(playerid) || !PlayerCrafting[playerid]) return 0;
+	if (!VRP_IsCharacterLoaded(playerid) || !PlayerCrafting[playerid]) return 0;
 
 	PlayerCrafting[playerid] = false;
 	VRP_GiveItem(playerid, CraftRecipes[recipeId][recResultItem], CraftRecipes[recipeId][recResultAmount]);
