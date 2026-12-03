@@ -52,6 +52,7 @@ stock bool:VRP_IsPropertyStorageLoaded(propId)
 // Callbacks Headless
 forward VRP_OnPropertiesLoaded(count);
 forward VRP_OnPropertyPurchased(playerid, propId);
+forward VRP_OnPropertyPurchaseResult(playerid, propId, bool:success);
 forward VRP_OnPropertySafeCashChanged(playerid, propId, amount, bool:deposit, bool:success);
 forward VRP_OnPropertyLockChanged(propId, bool:locked);
 forward VRP_OnPropertyStorageUpdated(propId);
@@ -207,7 +208,12 @@ stock bool:VRP_BuyProperty(playerid, propId)
 forward VRP_Internal_OnPropertyBuyUpdated(playerid, propId, sessionToken, characterId);
 public VRP_Internal_OnPropertyBuyUpdated(playerid, propId, sessionToken, characterId)
 {
-	if (cache_affected_rows() <= 0) return 0;
+	if (cache_affected_rows() <= 0)
+	{
+		if (VRP_IsPlayerSessionValid(playerid, sessionToken))
+			CallLocalFunction("VRP_OnPropertyPurchaseResult", "ddd", playerid, propId, 0);
+		return 0;
+	}
 	if (propId < 0 || propId >= VRP_MAX_PROPERTIES || !Iter_Contains(VRP_Properties, propId)) return 0;
 
 	new query[192];
@@ -226,7 +232,12 @@ public VRP_Internal_OnPropertyBuyUpdated(playerid, propId, sessionToken, charact
 forward VRP_Internal_OnPropertyBuyFetched(playerid, propId, sessionToken, characterId);
 public VRP_Internal_OnPropertyBuyFetched(playerid, propId, sessionToken, characterId)
 {
-	if (cache_num_rows() == 0 || propId < 0 || propId >= VRP_MAX_PROPERTIES) return 0;
+	if (cache_num_rows() == 0 || propId < 0 || propId >= VRP_MAX_PROPERTIES)
+	{
+		if (VRP_IsPlayerSessionValid(playerid, sessionToken))
+			CallLocalFunction("VRP_OnPropertyPurchaseResult", "ddd", playerid, propId, 0);
+		return 0;
+	}
 
 	new price, newBank;
 	cache_get_value_name_int(0, "price", price);
@@ -248,6 +259,7 @@ public VRP_Internal_OnPropertyBuyFetched(playerid, propId, sessionToken, charact
 
 	VRP_ApplyBankBalanceUpdate(playerid, newBank, "Property Purchase");
 	CallLocalFunction("VRP_OnPropertyPurchased", "dd", playerid, propId);
+	CallLocalFunction("VRP_OnPropertyPurchaseResult", "ddd", playerid, propId, 1);
 	return 1;
 }
 
