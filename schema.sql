@@ -359,6 +359,7 @@ CREATE PROCEDURE `vrp_take_property_item`(
 )
 proc: BEGIN
   DECLARE v_found TINYINT DEFAULT 1;
+  DECLARE v_owner_id INT UNSIGNED DEFAULT NULL;
   DECLARE v_storage_item VARCHAR(32) DEFAULT '';
   DECLARE v_storage_amount INT UNSIGNED DEFAULT 0;
   DECLARE v_storage_metadata VARCHAR(128) DEFAULT '';
@@ -374,12 +375,20 @@ proc: BEGIN
 
   START TRANSACTION;
 
+  SELECT `owner_char_id` INTO v_owner_id
+    FROM `vrp_properties`
+    WHERE `id` = p_property_id
+    FOR UPDATE;
+  IF v_found = 0 OR v_owner_id <> p_character_id THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Property ownership mismatch';
+  END IF;
+
+  SET v_found = 1;
   SELECT `item_name`, `amount`, `metadata`
     INTO v_storage_item, v_storage_amount, v_storage_metadata
     FROM `vrp_property_storage`
     WHERE `property_id` = p_property_id AND `slot` = p_property_slot
     FOR UPDATE;
-
   IF v_found = 0 OR p_amount = 0 OR v_storage_amount < p_amount THEN
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Property item unavailable';
   END IF;
