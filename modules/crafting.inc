@@ -58,44 +58,58 @@ stock bool:VRP_AddRecipeIngredient(recipeId, const itemName[], amount = 1)
 	return true;
 }
 
-stock bool:VRP_CanPlayerCraft(playerid, recipeId)
+static stock bool:VRP_Internal_HasRecipeIngredients(playerid, recipeId)
 {
-	if (!VRP_IsCharacterLoaded(playerid)) return false;
-	if (recipeId < 0 || recipeId >= VRP_MAX_CRAFT_RECIPES || !CraftRecipes[recipeId][recExists]) return false;
-	if (PlayerCrafting[playerid]) return false;
-
 	for (new i = 0; i < CraftRecipes[recipeId][recIngredientCount]; i++)
 	{
-		if (!VRP_HasItem(playerid, CraftRecipeIngItem[recipeId][i], CraftRecipes[recipeId][recIngAmount][i]))
+		new requiredAmount = CraftRecipes[recipeId][recIngAmount][i];
+		for (new previous = 0; previous < i; previous++)
 		{
-			return false;
+			if (!strcmp(CraftRecipeIngItem[recipeId][previous], CraftRecipeIngItem[recipeId][i], false))
+				requiredAmount += CraftRecipes[recipeId][recIngAmount][previous];
 		}
+		if (!VRP_HasItem(playerid, CraftRecipeIngItem[recipeId][i], requiredAmount)) return false;
 	}
 	return true;
+}
+
+static stock bool:VRP_Internal_ConsumeRecipeIngredients(playerid, recipeId)
+{
+	for (new i = 0; i < CraftRecipes[recipeId][recIngredientCount]; i++)
+	{
+		new requiredAmount = CraftRecipes[recipeId][recIngAmount][i];
+		for (new previous = 0; previous < i; previous++)
+		{
+			if (!strcmp(CraftRecipeIngItem[recipeId][previous], CraftRecipeIngItem[recipeId][i], false))
+				requiredAmount += CraftRecipes[recipeId][recIngAmount][previous];
+		}
+		for (new slot = 0; slot < VRP_DEFAULT_INV_SLOTS && requiredAmount > 0; slot++)
+		{
+			new slotItem[32], slotAmount;
+			if (VRP_GetInventorySlotData(playerid, slot, slotItem, sizeof(slotItem), slotAmount)
+				&& !strcmp(slotItem, CraftRecipeIngItem[recipeId][i], false))
+			{
+				new takeAmount = (slotAmount >= requiredAmount) ? requiredAmount : slotAmount;
+				if (!VRP_RemoveItemFromSlot(playerid, slot, takeAmount)) return false;
+				requiredAmount -= takeAmount;
+			}
+		}
+		if (requiredAmount > 0) return false;
+	}
+	return true;
+}
+
+stock bool:VRP_CanPlayerCraft(playerid, recipeId)
+{
+	if (!VRP_IsCharacterLoaded(playerid) || !VRP_IsInventoryLoaded(playerid)) return false;
+	if (recipeId < 0 || recipeId >= VRP_MAX_CRAFT_RECIPES || !CraftRecipes[recipeId][recExists]) return false;
+	if (PlayerCrafting[playerid]) return false;
+	return VRP_Internal_HasRecipeIngredients(playerid, recipeId);
 }
 
 stock bool:VRP_StartCrafting(playerid, recipeId)
 {
 	if (!VRP_CanPlayerCraft(playerid, recipeId)) return false;
-
-	// Consome os ingredientes do inventário
-	for (new i = 0; i < CraftRecipes[recipeId][recIngredientCount]; i++)
-	{
-		new reqItem[32], reqAmount;
-		format(reqItem, 32, "%s", CraftRecipeIngItem[recipeId][i]);
-		reqAmount = CraftRecipes[recipeId][recIngAmount][i];
-
-		for (new s = 0; s < VRP_DEFAULT_INV_SLOTS && reqAmount > 0; s++)
-		{
-			new slotItem[32], slotAmt;
-			if (VRP_GetInventorySlotData(playerid, s, slotItem, sizeof(slotItem), slotAmt) && !strcmp(slotItem, reqItem, false))
-			{
-				new take = (slotAmt >= reqAmount) ? reqAmount : slotAmt;
-				VRP_RemoveItemFromSlot(playerid, s, take);
-				reqAmount -= take;
-			}
-		}
-	}
 
 	PlayerCrafting[playerid] = true;
 	PlayerCraftTimer[playerid] = SetTimerEx("VRP_Internal_FinishCraft", CraftRecipes[recipeId][recCraftTimeMs], false, "ddd",
@@ -111,10 +125,33 @@ public VRP_Internal_FinishCraft(playerid, recipeId, sessionToken)
 {
 	if (!VRP_IsPlayerSessionValid(playerid, sessionToken)) return 0;
 	PlayerCraftTimer[playerid] = -1;
-	if (!VRP_IsCharacterLoaded(playerid) || !PlayerCrafting[playerid]) return 0;
-
+	if (!VRP_IsCharacterLoaded(playerid) || !VRP_IsInventoryLoaded(playerid)
+		|| !PlayerCrafting[playerid]) return 0;
 	PlayerCrafting[playerid] = false;
-	VRP_GiveItem(playerid, CraftRecipes[recipeId][recResultItem], CraftRecipes[recipeId][recResultAmount]);
+
+	if (recipeId < 0 || recipeId >= VRP_MAX_CRAFT_RECIPES || !CraftRecipes[recipeId][recExists]
+		|| !VRP_Internal_HasRecipeIngredients(playerid, recipeId))
+	{
+		CallLocalFunction("VRP_OnCraftCancelled", "dd", playerid, recipeId);
+		return 0;
+	}
+
+	if (!VRP_Internal_ConsumeRecipeIngredients(playerid, recipeId))
+	{
+		CallLocalFunction("VRP_OnCraftCancelled", "dd", playerid, recipeId);
+		return 0;
+	}
+
+	if (!VRP_GiveItem(playerid, CraftRecipes[recipeId][recResultItem], CraftRecipes[recipeId][recResultAmount]))
+	{
+		// Se o resultado não couber, devolve os ingredientes consumidos.
+		for (new i = 0; i < CraftRecipes[recipeId][recIngredientCount]; i++)
+		{
+			VRP_GiveItem(playerid, CraftRecipeIngItem[recipeId][i], CraftRecipes[recipeId][recIngAmount][i]);
+		}
+		CallLocalFunction("VRP_OnCraftCancelled", "dd", playerid, recipeId);
+		return 0;
+	}
 
 	CallLocalFunction("VRP_OnCraftCompleted", "ddsd", playerid, recipeId, CraftRecipes[recipeId][recResultItem], CraftRecipes[recipeId][recResultAmount]);
 	return 1;
