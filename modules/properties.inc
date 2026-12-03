@@ -477,7 +477,7 @@ forward VRP_Intern_OnPropertyItemTakenn(playerid, sessionToken, characterId, pro
 public VRP_Intern_OnPropertyItemTakenn(playerid, sessionToken, characterId, propId, propertyDbId, propertySlot, amount, inventorySlot, bool:merge, const itemName[], const metadata[])
 {
 	new successValue;
-	new bool:success = (cache_errno() == 0 && cache_num_rows() > 0);
+	new bool:success = (mysql_errno(VRP_GetDatabase()) == 0 && cache_num_rows() > 0);
 	if (success)
 	{
 		cache_get_value_name_int(0, "success", successValue);
