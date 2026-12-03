@@ -228,7 +228,7 @@ stock bool:VRP_GiveItemAsync(playerid, const itemName[], amount, const metadata[
 forward VRP_Intern_OnInvAsyncGiveSaved(playerid, sessionToken, characterId, slot, requestId, bool:oldUsed, oldItemId, oldAmount, const oldMetadata[]);
 public VRP_Intern_OnInvAsyncGiveSaved(playerid, sessionToken, characterId, slot, requestId, bool:oldUsed, oldItemId, oldAmount, const oldMetadata[])
 {
-	new bool:success = (cache_errno() == 0);
+	new bool:success = (mysql_errno(VRP_GetDatabase()) == 0);
 	if (VRP_IsPlayerSessionValid(playerid, sessionToken)
 		&& VRP_IsCharacterLoaded(playerid) && VRP_GetCharacterID(playerid) == characterId)
 	{
@@ -487,7 +487,7 @@ static stock VRP_Intern_ProcessPendingItems(playerid)
 forward VRP_Internal_OnInvSlotSaved(playerid, sessionToken, characterId, slot, bool:oldUsed, oldItemId, oldAmount, const oldMetadata[]);
 public VRP_Internal_OnInvSlotSaved(playerid, sessionToken, characterId, slot, bool:oldUsed, oldItemId, oldAmount, const oldMetadata[])
 {
-	new bool:success = (cache_errno() == 0);
+	new bool:success = (mysql_errno(VRP_GetDatabase()) == 0);
 	if (VRP_IsPlayerSessionValid(playerid, sessionToken)
 		&& VRP_IsCharacterLoaded(playerid) && VRP_GetCharacterID(playerid) == characterId)
 	{
