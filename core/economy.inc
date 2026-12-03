@@ -129,7 +129,7 @@ stock bool:VRP_GiveBank(playerid, amount, const reason[] = "Bank Deposit")
 {
 	if (!VRP_IsEconomyLoaded(playerid) || amount <= 0) return false;
 
-	new old = EconomyData[playerid][ecoBank];
+	new oldBank = EconomyData[playerid][ecoBank];
 	EconomyData[playerid][ecoBank] += amount;
 
 	new query[160];
@@ -137,9 +137,10 @@ stock bool:VRP_GiveBank(playerid, amount, const reason[] = "Bank Deposit")
 		"UPDATE `vrp_characters` SET `bank` = `bank` + %d WHERE `id` = %d",
 		amount, VRP_GetCharacterID(playerid)
 	);
-	mysql_tquery(VRP_GetDatabase(), query);
-	VRP_Internal_LogBankTx(VRP_GetCharacterID(playerid), "credit", amount, reason);
-	CallLocalFunction("VRP_OnBankChanged", "ddds", playerid, EconomyData[playerid][ecoBank], old, reason);
+	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnBankMutationUpdated", "dddddds",
+		playerid, VRP_GetPlayerSessionToken(playerid), VRP_GetCharacterID(playerid),
+		amount, oldBank, 1, reason
+	);
 	return true;
 }
 
@@ -148,7 +149,7 @@ stock bool:VRP_TakeBank(playerid, amount, const reason[] = "Bank Withdraw")
 	if (!VRP_IsEconomyLoaded(playerid) || amount <= 0) return false;
 	if (EconomyData[playerid][ecoBank] < amount) return false;
 
-	new old = EconomyData[playerid][ecoBank];
+	new oldBank = EconomyData[playerid][ecoBank];
 	EconomyData[playerid][ecoBank] -= amount;
 
 	new query[192];
@@ -156,10 +157,36 @@ stock bool:VRP_TakeBank(playerid, amount, const reason[] = "Bank Withdraw")
 		"UPDATE `vrp_characters` SET `bank` = `bank` - %d WHERE `id` = %d AND `bank` >= %d",
 		amount, VRP_GetCharacterID(playerid), amount
 	);
-	mysql_tquery(VRP_GetDatabase(), query);
-	VRP_Internal_LogBankTx(VRP_GetCharacterID(playerid), "debit", amount, reason);
-	CallLocalFunction("VRP_OnBankChanged", "ddds", playerid, EconomyData[playerid][ecoBank], old, reason);
+	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnBankMutationUpdated", "dddddds",
+		playerid, VRP_GetPlayerSessionToken(playerid), VRP_GetCharacterID(playerid),
+		amount, oldBank, 0, reason
+	);
 	return true;
+}
+
+forward VRP_Internal_OnBankMutationUpdated(playerid, sessionToken, characterId, amount, oldBank, bool:isCredit, const reason[]);
+public VRP_Internal_OnBankMutationUpdated(playerid, sessionToken, characterId, amount, oldBank, bool:isCredit, const reason[])
+{
+	if (!VRP_IsPlayerSessionValid(playerid, sessionToken)
+		|| !VRP_IsCharacterLoaded(playerid)
+		|| VRP_GetCharacterID(playerid) != characterId
+		|| !VRP_IsEconomyLoaded(playerid)) return 0;
+
+	if (cache_affected_rows() <= 0)
+	{
+		new currentBank = EconomyData[playerid][ecoBank];
+		new restoredBank = isCredit ? (currentBank - amount) : (currentBank + amount);
+		VRP_ApplyBankBalanceUpdateFrom(playerid, restoredBank, currentBank, "Bank Operation Failed");
+		return 0;
+	}
+
+	if (isCredit)
+		VRP_Internal_LogBankTx(characterId, "credit", amount, reason);
+	else
+		VRP_Internal_LogBankTx(characterId, "debit", amount, reason);
+
+	VRP_ApplyBankBalanceUpdateFrom(playerid, EconomyData[playerid][ecoBank], oldBank, reason);
+	return 1;
 }
 
 stock bool:VRP_TransferBank(fromPlayer, toPlayer, amount, const reason[] = "Transfer")
