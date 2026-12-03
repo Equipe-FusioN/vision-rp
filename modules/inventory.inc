@@ -33,12 +33,14 @@ enum E_VRP_PENDING_ITEM
 static PendingInventoryItems[MAX_PLAYERS][VRP_MAX_PENDING_INVENTORY_ITEMS][E_VRP_PENDING_ITEM];
 static PendingInventoryItemCount[MAX_PLAYERS];
 static bool:InventoryLoaded[MAX_PLAYERS];
+static bool:InventoryMutationPending[MAX_PLAYERS];
 
 // Callbacks Headless
 forward VRP_OnItemUsed(playerid, slot, const itemName[], const metadata[]);
 forward VRP_OnInventoryUpdated(playerid);
 forward VRP_OnInventoryLoaded(playerid, characterId);
 forward VRP_OnInventoryPendingItemFailed(playerid, const itemName[], amount);
+forward VRP_OnInventoryAsyncGiveResult(playerid, requestId, sessionToken, characterId, bool:success);
 
 stock bool:VRP_IsInventoryLoaded(playerid)
 {
@@ -91,7 +93,7 @@ stock Float:VRP_GetPlayerInventoryWeight(playerid)
 
 stock bool:VRP_GiveItem(playerid, const itemName[], amount = 1, const metadata[] = "")
 {
-	if (!VRP_IsCharacterLoaded(playerid) || amount <= 0) return false;
+	if (!VRP_IsCharacterLoaded(playerid) || amount <= 0 || InventoryMutationPending[playerid]) return false;
 
 	new itemId = VRP_GetItemIdByName(itemName);
 	if (itemId == -1) return false;
@@ -146,9 +148,105 @@ stock bool:VRP_GiveItem(playerid, const itemName[], amount = 1, const metadata[]
 	return false; // Sem slots livres
 }
 
+// Concede um item e confirma a gravação antes de notificar o solicitante.
+// Enquanto a gravação está pendente, outras mutações do inventário desse jogador ficam bloqueadas.
+stock bool:VRP_GiveItemAsync(playerid, const itemName[], amount, const metadata[], requestId)
+{
+	if (!VRP_IsCharacterLoaded(playerid) || !VRP_IsInventoryLoaded(playerid)
+		|| InventoryMutationPending[playerid] || amount <= 0 || requestId <= 0
+		|| strlen(itemName) == 0 || strlen(itemName) >= 32 || strlen(metadata) >= 128) return false;
+
+	new itemId = VRP_GetItemIdByName(itemName);
+	if (itemId == -1) return false;
+	new Float:addedWeight = RegisteredItems[itemId][defWeight] * float(amount);
+	if ((VRP_GetPlayerInventoryWeight(playerid) + addedWeight) > VRP_DEFAULT_INV_WEIGHT) return false;
+
+	new targetSlot = -1;
+	if (RegisteredItems[itemId][defStackable] && metadata[0] == '\\0')
+	{
+		for (new i = 0; i < VRP_DEFAULT_INV_SLOTS; i++)
+		{
+			if (PlayerInventory[playerid][i][slotUsed]
+				&& PlayerInventory[playerid][i][slotItemId] == itemId
+				&& PlayerInventory[playerid][i][slotMetadata][0] == '\\0')
+			{
+				if (PlayerInventory[playerid][i][slotAmount] > (2147483647 - amount)) return false;
+				targetSlot = i;
+				break;
+			}
+		}
+	}
+	if (targetSlot == -1)
+	{
+		for (new i = 0; i < VRP_DEFAULT_INV_SLOTS; i++)
+		{
+			if (!PlayerInventory[playerid][i][slotUsed])
+			{
+				targetSlot = i;
+				break;
+			}
+		}
+	}
+	if (targetSlot == -1) return false;
+
+	new oldUsed = PlayerInventory[playerid][targetSlot][slotUsed];
+	new oldItemId = PlayerInventory[playerid][targetSlot][slotItemId];
+	new oldAmount = PlayerInventory[playerid][targetSlot][slotAmount];
+	new oldMetadata[128];
+	format(oldMetadata, sizeof(oldMetadata), "%s", PlayerInventory[playerid][targetSlot][slotMetadata]);
+
+	if (oldUsed && PlayerInventory[playerid][targetSlot][slotItemId] == itemId
+		&& RegisteredItems[itemId][defStackable] && metadata[0] == '\\0')
+	{
+		PlayerInventory[playerid][targetSlot][slotAmount] += amount;
+	}
+	else
+	{
+		PlayerInventory[playerid][targetSlot][slotUsed] = true;
+		PlayerInventory[playerid][targetSlot][slotItemId] = itemId;
+		PlayerInventory[playerid][targetSlot][slotAmount] = amount;
+		format(PlayerInventory[playerid][targetSlot][slotMetadata], 128, "%s", metadata);
+	}
+
+	InventoryMutationPending[playerid] = true;
+	new query[1024];
+	mysql_format(VRP_GetDatabase(), query, sizeof(query),
+		"INSERT INTO `vrp_character_inventory` (`character_id`, `slot`, `item_name`, `amount`, `metadata`) "
+		"VALUES (%d, %d, '%e', %d, '%e') ON DUPLICATE KEY UPDATE `item_name` = '%e', `amount` = %d, `metadata` = '%e'",
+		VRP_GetCharacterID(playerid), targetSlot, RegisteredItems[itemId][defName],
+		PlayerInventory[playerid][targetSlot][slotAmount], PlayerInventory[playerid][targetSlot][slotMetadata],
+		RegisteredItems[itemId][defName], PlayerInventory[playerid][targetSlot][slotAmount], PlayerInventory[playerid][targetSlot][slotMetadata]);
+	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnInventoryAsyncGiveSaved", "dddddddds",
+		playerid, VRP_GetPlayerSessionToken(playerid), VRP_GetCharacterID(playerid),
+		targetSlot, requestId, oldUsed, oldItemId, oldAmount, oldMetadata);
+	return true;
+}
+
+forward VRP_Internal_OnInventoryAsyncGiveSaved(playerid, sessionToken, characterId, slot, requestId, bool:oldUsed, oldItemId, oldAmount, const oldMetadata[]);
+public VRP_Internal_OnInventoryAsyncGiveSaved(playerid, sessionToken, characterId, slot, requestId, bool:oldUsed, oldItemId, oldAmount, const oldMetadata[])
+{
+	new bool:success = (cache_affected_rows() > 0);
+	if (VRP_IsPlayerSessionValid(playerid, sessionToken)
+		&& VRP_IsCharacterLoaded(playerid) && VRP_GetCharacterID(playerid) == characterId)
+	{
+		InventoryMutationPending[playerid] = false;
+		if (!success && slot >= 0 && slot < VRP_DEFAULT_INV_SLOTS)
+		{
+			PlayerInventory[playerid][slot][slotUsed] = oldUsed;
+			PlayerInventory[playerid][slot][slotItemId] = oldItemId;
+			PlayerInventory[playerid][slot][slotAmount] = oldAmount;
+			format(PlayerInventory[playerid][slot][slotMetadata], 128, "%s", oldMetadata);
+		}
+		CallLocalFunction("VRP_OnInventoryUpdated", "d", playerid);
+	}
+	CallLocalFunction("VRP_OnInventoryAsyncGiveResult", "ddddd", playerid, requestId, sessionToken, characterId, success);
+	return success;
+}
+
+
 stock bool:VRP_RemoveItemFromSlot(playerid, slot, amount = 1)
 {
-	if (!VRP_IsInventoryLoaded(playerid)) return false;
+	if (!VRP_IsInventoryLoaded(playerid) || InventoryMutationPending[playerid]) return false;
 	if (slot < 0 || slot >= VRP_DEFAULT_INV_SLOTS || !PlayerInventory[playerid][slot][slotUsed]) return false;
 	if (amount <= 0 || PlayerInventory[playerid][slot][slotAmount] < amount) return false;
 
@@ -311,6 +409,7 @@ hook OnPlayerConnect(playerid)
 		PlayerInventory[playerid][i][slotUsed] = false;
 	}
 	InventoryLoaded[playerid] = false;
+	InventoryMutationPending[playerid] = false;
 	PendingInventoryItemCount[playerid] = 0;
 	return 1;
 }
