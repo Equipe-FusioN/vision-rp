@@ -25,7 +25,7 @@ new Group:g_AdminGroup;
 forward VRP_OnAccountChecked(playerid, bool:exists);
 forward VRP_OnAccountRegistered(playerid, accountId);
 forward VRP_OnAccountLogged(playerid, accountId);
-forward VRP_OnAccountLoginFailed(playerid, reason); // 1 = senha incorreta, 2 = banido, 3 = não existe.
+forward VRP_OnAccountLoginFailed(playerid, reason); // 1 = senha incorreta, 2 = banido, 3 = não existe, 4 = conta já conectada.
 forward VRP_OnAccountRegistrationFailed(playerid);
 
 stock VRP_GetPlayerSessionToken(playerid)
@@ -43,6 +43,16 @@ stock bool:VRP_IsAccountLogged(playerid)
 {
 	return (IsPlayerConnected(playerid) && AccountData[playerid][accLogged]
 		&& AccountData[playerid][accID] > 0);
+}
+
+static stock bool:VRP_Internal_IsAccountOnline(accountId, exceptPlayerid = INVALID_PLAYER_ID)
+{
+	for (new i = 0; i < MAX_PLAYERS; i++)
+	{
+		if (i != exceptPlayerid && VRP_IsAccountLogged(i)
+			&& AccountData[i][accID] == accountId) return true;
+	}
+	return false;
 }
 
 stock VRP_GetAccountID(playerid)
@@ -248,6 +258,15 @@ public VRP_Internal_OnPasswordVerified(playerid, bool:success, sessionToken)
 		AccountData[playerid][accPendingAdminLevel] = 0;
 		AccountData[playerid][accPendingVipLevel] = 0;
 		CallLocalFunction("VRP_OnAccountLoginFailed", "dd", playerid, 1);
+		return 1;
+	}
+
+	if (VRP_Internal_IsAccountOnline(AccountData[playerid][accPendingID], playerid))
+	{
+		AccountData[playerid][accPendingID] = 0;
+		AccountData[playerid][accPendingAdminLevel] = 0;
+		AccountData[playerid][accPendingVipLevel] = 0;
+		CallLocalFunction("VRP_OnAccountLoginFailed", "dd", playerid, 4);
 		return 1;
 	}
 
