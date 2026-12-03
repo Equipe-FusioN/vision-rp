@@ -1,8 +1,23 @@
+-- Vision RP (VRP) - esquema completo para instalações novas.
+-- Importe este arquivo uma vez em um banco MySQL vazio.
+-- O framework usa InnoDB e utf8mb4 em todas as tabelas.
+--
+-- Modelo de identidade:
+--   1 conta -> no máximo 1 personagem.
+--   vrp_accounts.username é o nome público do personagem.
+--   account_id e character_id continuam sendo as chaves internas.
+--
+-- A ordem abaixo respeita as dependências das chaves estrangeiras.
+
+-- ============================================================================
+-- 1. Identidade e personagem
+-- ============================================================================
+
 CREATE TABLE IF NOT EXISTS `vrp_accounts` (
   `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
   `username` VARCHAR(24) NOT NULL,
   `password_hash` VARCHAR(64) NOT NULL,
-  `email` VARCHAR(128) DEFAULT '',
+  `email` VARCHAR(128) NOT NULL DEFAULT '',
   `admin_level` TINYINT UNSIGNED NOT NULL DEFAULT 0,
   `vip_level` TINYINT UNSIGNED NOT NULL DEFAULT 0,
   `is_banned` TINYINT(1) NOT NULL DEFAULT 0,
@@ -39,29 +54,76 @@ CREATE TABLE IF NOT EXISTS `vrp_characters` (
   `jail_time_sec` INT UNSIGNED NOT NULL DEFAULT 0,
   `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uk_char_name` (`name`),
   UNIQUE KEY `uk_character_account` (`account_id`),
-  CONSTRAINT `fk_char_account` FOREIGN KEY (`account_id`) REFERENCES `vrp_accounts` (`id`) ON DELETE CASCADE,
-  CONSTRAINT `fk_character_account_name` FOREIGN KEY (`name`) REFERENCES `vrp_accounts` (`username`) ON UPDATE CASCADE ON DELETE CASCADE
+  UNIQUE KEY `uk_char_name` (`name`),
+  CONSTRAINT `fk_char_account`
+    FOREIGN KEY (`account_id`) REFERENCES `vrp_accounts` (`id`)
+    ON DELETE CASCADE,
+  CONSTRAINT `fk_character_account_name`
+    FOREIGN KEY (`name`) REFERENCES `vrp_accounts` (`username`)
+    ON UPDATE CASCADE ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- ============================================================================
+-- 2. Dados persistentes vinculados ao personagem
+-- ============================================================================
 
 CREATE TABLE IF NOT EXISTS `vrp_character_metadata` (
   `character_id` INT UNSIGNED NOT NULL,
   `meta_key` VARCHAR(32) NOT NULL,
   `meta_value` VARCHAR(128) NOT NULL,
   PRIMARY KEY (`character_id`, `meta_key`),
-  CONSTRAINT `fk_meta_character` FOREIGN KEY (`character_id`) REFERENCES `vrp_characters` (`id`) ON DELETE CASCADE
+  CONSTRAINT `fk_meta_character`
+    FOREIGN KEY (`character_id`) REFERENCES `vrp_characters` (`id`)
+    ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
-CREATE TABLE IF NOT EXISTS `vrp_logs` (
-  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-  `category` VARCHAR(32) NOT NULL,
-  `message` TEXT NOT NULL,
-  `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`),
-  KEY `idx_category` (`category`)
+CREATE TABLE IF NOT EXISTS `vrp_character_inventory` (
+  `character_id` INT UNSIGNED NOT NULL,
+  `slot` TINYINT UNSIGNED NOT NULL,
+  `item_name` VARCHAR(32) NOT NULL,
+  `amount` INT UNSIGNED NOT NULL DEFAULT 1,
+  `metadata` VARCHAR(128) NOT NULL DEFAULT '',
+  PRIMARY KEY (`character_id`, `slot`),
+  CONSTRAINT `fk_inv_character`
+    FOREIGN KEY (`character_id`) REFERENCES `vrp_characters` (`id`)
+    ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+CREATE TABLE IF NOT EXISTS `vrp_character_jobs` (
+  `character_id` INT UNSIGNED NOT NULL,
+  `job_name` VARCHAR(32) NOT NULL,
+  `level` SMALLINT UNSIGNED NOT NULL DEFAULT 1,
+  `xp` INT UNSIGNED NOT NULL DEFAULT 0,
+  PRIMARY KEY (`character_id`, `job_name`),
+  CONSTRAINT `fk_job_character`
+    FOREIGN KEY (`character_id`) REFERENCES `vrp_characters` (`id`)
+    ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS `vrp_character_accessories` (
+  `character_id` INT UNSIGNED NOT NULL,
+  `slot` TINYINT UNSIGNED NOT NULL,
+  `model_id` INT NOT NULL,
+  `bone_id` TINYINT UNSIGNED NOT NULL,
+  `offset_x` FLOAT NOT NULL DEFAULT 0.0,
+  `offset_y` FLOAT NOT NULL DEFAULT 0.0,
+  `offset_z` FLOAT NOT NULL DEFAULT 0.0,
+  `rot_x` FLOAT NOT NULL DEFAULT 0.0,
+  `rot_y` FLOAT NOT NULL DEFAULT 0.0,
+  `rot_z` FLOAT NOT NULL DEFAULT 0.0,
+  `scale_x` FLOAT NOT NULL DEFAULT 1.0,
+  `scale_y` FLOAT NOT NULL DEFAULT 1.0,
+  `scale_z` FLOAT NOT NULL DEFAULT 1.0,
+  PRIMARY KEY (`character_id`, `slot`),
+  CONSTRAINT `fk_acc_character`
+    FOREIGN KEY (`character_id`) REFERENCES `vrp_characters` (`id`)
+    ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- ============================================================================
+-- 3. Economia e registros financeiros
+-- ============================================================================
 
 CREATE TABLE IF NOT EXISTS `vrp_invoices` (
   `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -73,19 +135,28 @@ CREATE TABLE IF NOT EXISTS `vrp_invoices` (
   `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   KEY `idx_target_char` (`target_char_id`),
-  CONSTRAINT `fk_invoice_char` FOREIGN KEY (`target_char_id`) REFERENCES `vrp_characters` (`id`) ON DELETE CASCADE
+  CONSTRAINT `fk_invoice_char`
+    FOREIGN KEY (`target_char_id`) REFERENCES `vrp_characters` (`id`)
+    ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
-CREATE TABLE IF NOT EXISTS `vrp_character_inventory` (
+CREATE TABLE IF NOT EXISTS `vrp_bank_transactions` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   `character_id` INT UNSIGNED NOT NULL,
-  `slot` TINYINT UNSIGNED NOT NULL,
-  `item_name` VARCHAR(32) NOT NULL,
-  `amount` INT UNSIGNED NOT NULL DEFAULT 1,
-  `metadata` VARCHAR(128) NOT NULL DEFAULT '',
-  PRIMARY KEY (`character_id`, `slot`),
-  CONSTRAINT `fk_inv_character` FOREIGN KEY (`character_id`) REFERENCES `vrp_characters` (`id`) ON DELETE CASCADE
+  `type` ENUM('credit', 'debit') NOT NULL,
+  `amount` INT UNSIGNED NOT NULL,
+  `description` VARCHAR(64) NOT NULL,
+  `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_tx_character` (`character_id`),
+  CONSTRAINT `fk_tx_character`
+    FOREIGN KEY (`character_id`) REFERENCES `vrp_characters` (`id`)
+    ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+-- ============================================================================
+-- 4. Veículos e porta-malas
+-- ============================================================================
 
 CREATE TABLE IF NOT EXISTS `vrp_vehicles` (
   `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -104,7 +175,9 @@ CREATE TABLE IF NOT EXISTS `vrp_vehicles` (
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_plate` (`plate`),
   KEY `idx_veh_owner` (`owner_char_id`),
-  CONSTRAINT `fk_veh_character` FOREIGN KEY (`owner_char_id`) REFERENCES `vrp_characters` (`id`) ON DELETE CASCADE
+  CONSTRAINT `fk_veh_character`
+    FOREIGN KEY (`owner_char_id`) REFERENCES `vrp_characters` (`id`)
+    ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS `vrp_vehicle_trunks` (
@@ -114,11 +187,18 @@ CREATE TABLE IF NOT EXISTS `vrp_vehicle_trunks` (
   `amount` INT UNSIGNED NOT NULL DEFAULT 1,
   `metadata` VARCHAR(128) NOT NULL DEFAULT '',
   PRIMARY KEY (`vehicle_id`, `slot`),
-  CONSTRAINT `fk_trunk_vehicle` FOREIGN KEY (`vehicle_id`) REFERENCES `vrp_vehicles` (`id`) ON DELETE CASCADE
+  CONSTRAINT `fk_trunk_vehicle`
+    FOREIGN KEY (`vehicle_id`) REFERENCES `vrp_vehicles` (`id`)
+    ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- ============================================================================
+-- 5. Propriedades e armazenamento
+-- ============================================================================
 
 CREATE TABLE IF NOT EXISTS `vrp_properties` (
   `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  -- owner_char_id = 0 representa uma propriedade sem proprietário.
   `owner_char_id` INT UNSIGNED NOT NULL DEFAULT 0,
   `name` VARCHAR(48) NOT NULL,
   `price` INT UNSIGNED NOT NULL DEFAULT 50000,
@@ -131,8 +211,25 @@ CREATE TABLE IF NOT EXISTS `vrp_properties` (
   `int_z` FLOAT NOT NULL,
   `interior` INT NOT NULL DEFAULT 0,
   `vw` INT NOT NULL DEFAULT 1,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `idx_property_owner` (`owner_char_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS `vrp_property_storage` (
+  `property_id` INT UNSIGNED NOT NULL,
+  `slot` TINYINT UNSIGNED NOT NULL,
+  `item_name` VARCHAR(32) NOT NULL,
+  `amount` INT UNSIGNED NOT NULL DEFAULT 1,
+  `metadata` VARCHAR(128) NOT NULL DEFAULT '',
+  PRIMARY KEY (`property_id`, `slot`),
+  CONSTRAINT `fk_storage_property`
+    FOREIGN KEY (`property_id`) REFERENCES `vrp_properties` (`id`)
+    ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- ============================================================================
+-- 6. Telefone
+-- ============================================================================
 
 CREATE TABLE IF NOT EXISTS `vrp_phone_contacts` (
   `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -141,7 +238,9 @@ CREATE TABLE IF NOT EXISTS `vrp_phone_contacts` (
   `contact_number` VARCHAR(16) NOT NULL,
   PRIMARY KEY (`id`),
   KEY `idx_phone_char` (`character_id`),
-  CONSTRAINT `fk_contact_character` FOREIGN KEY (`character_id`) REFERENCES `vrp_characters` (`id`) ON DELETE CASCADE
+  CONSTRAINT `fk_contact_character`
+    FOREIGN KEY (`character_id`) REFERENCES `vrp_characters` (`id`)
+    ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS `vrp_phone_messages` (
@@ -154,17 +253,9 @@ CREATE TABLE IF NOT EXISTS `vrp_phone_messages` (
   KEY `idx_receiver_num` (`receiver_number`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
-
-CREATE TABLE IF NOT EXISTS `vrp_character_jobs` (
-  `character_id` INT UNSIGNED NOT NULL,
-  `job_name` VARCHAR(32) NOT NULL,
-  `level` SMALLINT UNSIGNED NOT NULL DEFAULT 1,
-  `xp` INT UNSIGNED NOT NULL DEFAULT 0,
-  PRIMARY KEY (`character_id`, `job_name`),
-  CONSTRAINT `fk_job_character` FOREIGN KEY (`character_id`) REFERENCES `vrp_characters` (`id`) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-
-
+-- ============================================================================
+-- 7. Administração, moderação e auditoria
+-- ============================================================================
 
 CREATE TABLE IF NOT EXISTS `vrp_account_warns` (
   `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -174,7 +265,9 @@ CREATE TABLE IF NOT EXISTS `vrp_account_warns` (
   `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   KEY `idx_warn_account` (`account_id`),
-  CONSTRAINT `fk_warn_account` FOREIGN KEY (`account_id`) REFERENCES `vrp_accounts` (`id`) ON DELETE CASCADE
+  CONSTRAINT `fk_warn_account`
+    FOREIGN KEY (`account_id`) REFERENCES `vrp_accounts` (`id`)
+    ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS `vrp_criminal_records` (
@@ -187,48 +280,16 @@ CREATE TABLE IF NOT EXISTS `vrp_criminal_records` (
   `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   KEY `idx_record_char` (`character_id`),
-  CONSTRAINT `fk_record_character` FOREIGN KEY (`character_id`) REFERENCES `vrp_characters` (`id`) ON DELETE CASCADE
+  CONSTRAINT `fk_record_character`
+    FOREIGN KEY (`character_id`) REFERENCES `vrp_characters` (`id`)
+    ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
-
-CREATE TABLE IF NOT EXISTS `vrp_character_accessories` (
-  `character_id` INT UNSIGNED NOT NULL,
-  `slot` TINYINT UNSIGNED NOT NULL,
-  `model_id` INT NOT NULL,
-  `bone_id` TINYINT UNSIGNED NOT NULL,
-  `offset_x` FLOAT NOT NULL DEFAULT 0.0,
-  `offset_y` FLOAT NOT NULL DEFAULT 0.0,
-  `offset_z` FLOAT NOT NULL DEFAULT 0.0,
-  `rot_x` FLOAT NOT NULL DEFAULT 0.0,
-  `rot_y` FLOAT NOT NULL DEFAULT 0.0,
-  `rot_z` FLOAT NOT NULL DEFAULT 0.0,
-  `scale_x` FLOAT NOT NULL DEFAULT 1.0,
-  `scale_y` FLOAT NOT NULL DEFAULT 1.0,
-  `scale_z` FLOAT NOT NULL DEFAULT 1.0,
-  PRIMARY KEY (`character_id`, `slot`),
-  CONSTRAINT `fk_acc_character` FOREIGN KEY (`character_id`) REFERENCES `vrp_characters` (`id`) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-
-
-CREATE TABLE IF NOT EXISTS `vrp_property_storage` (
-  `property_id` INT UNSIGNED NOT NULL,
-  `slot` TINYINT UNSIGNED NOT NULL,
-  `item_name` VARCHAR(32) NOT NULL,
-  `amount` INT UNSIGNED NOT NULL DEFAULT 1,
-  `metadata` VARCHAR(128) NOT NULL DEFAULT '',
-  PRIMARY KEY (`property_id`, `slot`),
-  CONSTRAINT `fk_storage_property` FOREIGN KEY (`property_id`) REFERENCES `vrp_properties` (`id`) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-
-CREATE TABLE IF NOT EXISTS `vrp_bank_transactions` (
+CREATE TABLE IF NOT EXISTS `vrp_logs` (
   `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-  `character_id` INT UNSIGNED NOT NULL,
-  `type` ENUM('credit', 'debit') NOT NULL,
-  `amount` INT UNSIGNED NOT NULL,
-  `description` VARCHAR(64) NOT NULL,
+  `category` VARCHAR(32) NOT NULL,
+  `message` TEXT NOT NULL,
   `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
-  KEY `idx_tx_character` (`character_id`),
-  CONSTRAINT `fk_tx_character` FOREIGN KEY (`character_id`) REFERENCES `vrp_characters` (`id`) ON DELETE CASCADE
+  KEY `idx_category` (`category`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-
