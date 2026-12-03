@@ -250,38 +250,59 @@ stock VRP_PayInvoice(playerid, invoiceId)
 {
 	if (!VRP_IsEconomyLoaded(playerid) || invoiceId <= 0) return 0;
 
-	new query[160];
+	new query[320];
 	mysql_format(VRP_GetDatabase(), query, sizeof(query),
-		"SELECT `amount` FROM `vrp_invoices` WHERE `id` = %d AND `target_char_id` = %d AND `is_paid` = 0 LIMIT 1",
+		"UPDATE `vrp_invoices` AS i "
+		"INNER JOIN `vrp_characters` AS c ON c.`id` = i.`target_char_id` "
+		"SET i.`is_paid` = 1, c.`bank` = c.`bank` - i.`amount` "
+		"WHERE i.`id` = %d AND i.`target_char_id` = %d "
+		"AND i.`is_paid` = 0 AND c.`bank` >= i.`amount`",
 		invoiceId, VRP_GetCharacterID(playerid)
 	);
-	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnInvoiceFetch", "dddd",
+	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnInvoicePaymentUpdated", "dddd",
 		playerid, invoiceId, VRP_GetPlayerSessionToken(playerid), VRP_GetCharacterID(playerid)
 	);
 	return 1;
 }
 
-forward VRP_Internal_OnInvoiceFetch(playerid, invoiceId, sessionToken, characterId);
-public VRP_Internal_OnInvoiceFetch(playerid, invoiceId, sessionToken, characterId)
+forward VRP_Internal_OnInvoicePaymentUpdated(playerid, invoiceId, sessionToken, characterId);
+public VRP_Internal_OnInvoicePaymentUpdated(playerid, invoiceId, sessionToken, characterId)
 {
+	// A única atualização que vence altera simultaneamente a fatura e o saldo.
+	if (cache_affected_rows() <= 0) return 0;
+
+	new query[192];
+	mysql_format(VRP_GetDatabase(), query, sizeof(query),
+		"SELECT i.`amount`, c.`bank` FROM `vrp_invoices` AS i "
+		"INNER JOIN `vrp_characters` AS c ON c.`id` = i.`target_char_id` "
+		"WHERE i.`id` = %d AND i.`target_char_id` = %d AND i.`is_paid` = 1 LIMIT 1",
+		invoiceId, characterId
+	);
+	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnInvoicePaymentFetched", "dddd",
+		playerid, invoiceId, sessionToken, characterId
+	);
+	return 1;
+}
+
+forward VRP_Internal_OnInvoicePaymentFetched(playerid, invoiceId, sessionToken, characterId);
+public VRP_Internal_OnInvoicePaymentFetched(playerid, invoiceId, sessionToken, characterId)
+{
+	if (cache_num_rows() == 0) return 0;
+
+	new amount, newBank;
+	cache_get_value_name_int(0, "amount", amount);
+	cache_get_value_name_int(0, "bank", newBank);
+
+	VRP_Internal_LogBankTx(characterId, "debit", amount, "Invoice Payment");
+
 	if (!VRP_IsPlayerSessionValid(playerid, sessionToken)
 		|| !VRP_IsCharacterLoaded(playerid)
 		|| VRP_GetCharacterID(playerid) != characterId
-		|| !VRP_IsEconomyLoaded(playerid)
-		|| cache_num_rows() == 0) return 0;
+		|| !VRP_IsEconomyLoaded(playerid)) return 1;
 
-	new amount;
-	cache_get_value_name_int(0, "amount", amount);
-
-	if (!VRP_TakeBank(playerid, amount, "Invoice Payment")) return 0;
-
-	new query[128];
-	mysql_format(VRP_GetDatabase(), query, sizeof(query),
-		"UPDATE `vrp_invoices` SET `is_paid` = 1 WHERE `id` = %d",
-		invoiceId
-	);
-	mysql_tquery(VRP_GetDatabase(), query);
-
+	new oldBank = EconomyData[playerid][ecoBank];
+	EconomyData[playerid][ecoBank] = newBank;
+	CallLocalFunction("VRP_OnBankChanged", "ddds", playerid, newBank, oldBank, "Invoice Payment");
 	CallLocalFunction("VRP_OnInvoicePaid", "ddd", playerid, invoiceId, amount);
 	return 1;
 }
