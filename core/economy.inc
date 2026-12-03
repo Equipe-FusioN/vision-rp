@@ -43,6 +43,17 @@ stock VRP_GetBank(playerid)
 	return EconomyData[playerid][ecoBank];
 }
 
+// Atualiza o cache após uma operação SQL que já alterou o saldo bancário.
+stock bool:VRP_ApplyBankBalanceUpdate(playerid, newBank, const reason[])
+{
+	if (!VRP_IsEconomyLoaded(playerid) || newBank < 0) return false;
+
+	new oldBank = EconomyData[playerid][ecoBank];
+	EconomyData[playerid][ecoBank] = newBank;
+	CallLocalFunction("VRP_OnBankChanged", "ddds", playerid, newBank, oldBank, reason);
+	return true;
+}
+
 // Dinheiro em Mãos (Carteira)
 stock bool:VRP_GiveCash(playerid, amount, const reason[] = "System")
 {
