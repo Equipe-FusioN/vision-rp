@@ -1,14 +1,14 @@
-# Vision RP (VRP)
+# Vision RolePlay (VRP)
 
 [![SA-MP](https://img.shields.io/badge/SA--MP-0.3.7-orange)](https://sa-mp.mp)
 [![Open.mp](https://img.shields.io/badge/open.mp-blue)](https://open.mp)
 [![Licença](https://img.shields.io/github/license/Equipe-FusioN/vision-rp)](https://github.com/Equipe-FusioN/vision-rp/blob/main/LICENSE)
 
-O **Vision RP (VRP)** é um framework de Roleplay moderno, modular e **100% Headless** para o **SA-MP**, construído sobre a biblioteca **YSI 5.x**.
+O **VRP** é um framework de Roleplay moderno, modular e **100% Headless** para o **SA-MP**, construído sobre a biblioteca **YSI 5.x**.
 
 Inspirado na arquitetura de frameworks modernos, o VRP separa completamente a lógica de negócios, persistência de banco de dados e gerenciamento de estado da camada visual — dando total liberdade para você criar suas próprias interfaces usando TextDraws, Dialogs nativos ou bibliotecas customizadas.
 
-> **Documentação:** Acesse a **[Wiki do Vision RP](https://github.com/Equipe-FusioN/vision-rp/wiki)** para guias detalhados de instalação, configuração e referência completa de todas as funções e callbacks
+> **Documentação:** Acesse a **[Wiki do VRP](https://github.com/Equipe-FusioN/vision-rp/wiki)** para guias detalhados de instalação, configuração e referência completa de todas as funções e callbacks
 
 ---
 
