@@ -379,61 +379,111 @@ public VRP_Internal_OnDirtyMoneyMutationUpdated(playerid, sessionToken, characte
 	return 0;
 }
 
-// Lavagem de Dinheiro (Converte dinheiro sujo em dinheiro limpo descontando a taxa %)
+// Lavagem de Dinheiro (converte dinheiro sujo após confirmação atômica no MySQL)
+forward VRP_OnMoneyLaunderingResult(playerid, dirtyAmount, cleanReceived, feeAmount, bool:success);
+
 stock bool:VRP_LaunderMoney(playerid, dirtyAmount, Float:feePercent = 20.0, bool:toBank = false)
 {
 	if (!VRP_IsEconomyLoaded(playerid) || dirtyAmount <= 0) return false;
 	if (feePercent < 0.0 || feePercent > 100.0) return false;
 	if (EconomyData[playerid][ecoDirtyMoney] < dirtyAmount) return false;
 
-	new oldDirty = EconomyData[playerid][ecoDirtyMoney];
-	new oldCash = EconomyData[playerid][ecoCash];
-	new oldBank = EconomyData[playerid][ecoBank];
 	new feeAmount = floatround(float(dirtyAmount) * (feePercent / 100.0));
 	new cleanReceived = dirtyAmount - feeAmount;
 	if (toBank && cleanReceived > (2147483647 - EconomyData[playerid][ecoBank])) return false;
 	if (!toBank && cleanReceived > (2147483647 - EconomyData[playerid][ecoCash])) return false;
 
-	// Altera a carteira e o saldo sujo em uma única operação condicional.
+	new oldDirty = EconomyData[playerid][ecoDirtyMoney];
+	new oldCash = EconomyData[playerid][ecoCash];
+	new oldBank = EconomyData[playerid][ecoBank];
 	EconomyData[playerid][ecoDirtyMoney] -= dirtyAmount;
-	new query[256];
 	if (toBank)
-	{
 		EconomyData[playerid][ecoBank] += cleanReceived;
-		mysql_format(VRP_GetDatabase(), query, sizeof(query),
-			"UPDATE `vrp_characters` SET `dirty_money` = `dirty_money` - %d, `bank` = `bank` + %d "
-			"WHERE `id` = %d AND `dirty_money` >= %d",
-			dirtyAmount, cleanReceived, VRP_GetCharacterID(playerid), dirtyAmount
-		);
-	}
 	else
 	{
 		EconomyData[playerid][ecoCash] += cleanReceived;
 		ResetPlayerMoney(playerid);
 		GivePlayerMoney(playerid, EconomyData[playerid][ecoCash]);
+	}
+
+	new query[320];
+	if (toBank)
+	{
+		mysql_format(VRP_GetDatabase(), query, sizeof(query),
+			"UPDATE `vrp_characters` SET `dirty_money` = `dirty_money` - %d, `bank` = `bank` + %d "
+			"WHERE `id` = %d AND `dirty_money` >= %d AND `bank` <= %d",
+			dirtyAmount, cleanReceived, VRP_GetCharacterID(playerid), dirtyAmount, 2147483647 - cleanReceived);
+	}
+	else
+	{
 		mysql_format(VRP_GetDatabase(), query, sizeof(query),
 			"UPDATE `vrp_characters` SET `dirty_money` = `dirty_money` - %d, `cash` = `cash` + %d "
-			"WHERE `id` = %d AND `dirty_money` >= %d",
-			dirtyAmount, cleanReceived, VRP_GetCharacterID(playerid), dirtyAmount
-		);
+			"WHERE `id` = %d AND `dirty_money` >= %d AND `cash` <= %d",
+			dirtyAmount, cleanReceived, VRP_GetCharacterID(playerid), dirtyAmount, 2147483647 - cleanReceived);
 	}
-	mysql_tquery(VRP_GetDatabase(), query);
-	if (toBank && cleanReceived > 0)
-		VRP_Internal_LogBankTx(VRP_GetCharacterID(playerid), "credit", cleanReceived, "Laundered Funds");
-	CallLocalFunction("VRP_OnDirtyMoneyChanged", "ddds",
-		playerid, EconomyData[playerid][ecoDirtyMoney], oldDirty, "Money Laundering"
-	);
-
-	if (cleanReceived > 0)
-	{
-		if (toBank)
-			CallLocalFunction("VRP_OnBankChanged", "ddds", playerid, EconomyData[playerid][ecoBank], oldBank, "Laundered Funds");
-		else
-			CallLocalFunction("VRP_OnMoneyChanged", "ddds", playerid, EconomyData[playerid][ecoCash], oldCash, "Laundered Funds");
-	}
-
-	CallLocalFunction("VRP_OnMoneyLaundered", "dddd", playerid, dirtyAmount, cleanReceived, feeAmount);
+	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnMoneyLaundered", "dddddddddd",
+		playerid, VRP_GetPlayerSessionToken(playerid), VRP_GetCharacterID(playerid),
+		dirtyAmount, cleanReceived, feeAmount, toBank, oldDirty, oldCash, oldBank);
 	return true;
+}
+
+forward VRP_Internal_OnMoneyLaundered(playerid, sessionToken, characterId, dirtyAmount, cleanReceived, feeAmount, bool:toBank, oldDirty, oldCash, oldBank);
+public VRP_Internal_OnMoneyLaundered(playerid, sessionToken, characterId, dirtyAmount, cleanReceived, feeAmount, bool:toBank, oldDirty, oldCash, oldBank)
+{
+	new bool:success = (cache_affected_rows() > 0);
+	if (success)
+	{
+		if (toBank && cleanReceived > 0)
+		{
+			new logQuery[256];
+			mysql_format(VRP_GetDatabase(), logQuery, sizeof(logQuery),
+				"INSERT INTO `vrp_bank_transactions` (`character_id`, `type`, `amount`, `description`) "
+				"VALUES (%d, 'credit', %d, 'Laundered Funds')", characterId, cleanReceived);
+			mysql_tquery(VRP_GetDatabase(), logQuery);
+		}
+	}
+	else if (VRP_IsPlayerSessionValid(playerid, sessionToken)
+		&& VRP_IsCharacterLoaded(playerid) && VRP_GetCharacterID(playerid) == characterId
+		&& VRP_IsEconomyLoaded(playerid))
+	{
+		new currentDirty = EconomyData[playerid][ecoDirtyMoney];
+		EconomyData[playerid][ecoDirtyMoney] += dirtyAmount;
+		CallLocalFunction("VRP_OnDirtyMoneyChanged", "ddds", playerid,
+			EconomyData[playerid][ecoDirtyMoney], currentDirty, "Money Laundering Failed");
+		if (toBank)
+		{
+			new currentBank = EconomyData[playerid][ecoBank];
+			if (currentBank >= cleanReceived)
+				VRP_ApplyBankBalanceUpdateFrom(playerid, currentBank - cleanReceived, currentBank, "Money Laundering Failed");
+		}
+		else
+		{
+			new currentCash = EconomyData[playerid][ecoCash];
+			if (currentCash >= cleanReceived)
+				VRP_ApplyCashBalanceUpdate(playerid, currentCash - cleanReceived, "Money Laundering Failed");
+		}
+	}
+
+	if (VRP_IsPlayerSessionValid(playerid, sessionToken)
+		&& VRP_IsCharacterLoaded(playerid) && VRP_GetCharacterID(playerid) == characterId
+		&& VRP_IsEconomyLoaded(playerid))
+	{
+		if (success)
+		{
+			CallLocalFunction("VRP_OnDirtyMoneyChanged", "ddds", playerid,
+				EconomyData[playerid][ecoDirtyMoney], oldDirty, "Money Laundering");
+			if (cleanReceived > 0)
+			{
+				if (toBank)
+					CallLocalFunction("VRP_OnBankChanged", "ddds", playerid, EconomyData[playerid][ecoBank], oldBank, "Laundered Funds");
+				else
+					CallLocalFunction("VRP_OnMoneyChanged", "ddds", playerid, EconomyData[playerid][ecoCash], oldCash, "Laundered Funds");
+			}
+			CallLocalFunction("VRP_OnMoneyLaundered", "dddd", playerid, dirtyAmount, cleanReceived, feeAmount);
+		}
+		CallLocalFunction("VRP_OnMoneyLaunderingResult", "ddddd", playerid, dirtyAmount, cleanReceived, feeAmount, success);
+	}
+	return success;
 }
 
 // Cobrança de Imposto sobre o Saldo Bancário (ex: IPVA, IPTU, Imposto de Renda)
