@@ -358,7 +358,7 @@ stock bool:VRP_PutItemInPropertyStorage(playerid, propId, const itemName[], amou
 			PropertyStorage[propId][i][pSlotAmount] = amount;
 			format(PropertyStorage[propId][i][pSlotMetadata], 128, "%s", metadata);
 
-			new query[384];
+			new query[512];
 			mysql_format(VRP_GetDatabase(), query, sizeof(query),
 				"INSERT INTO `vrp_property_storage` (`property_id`, `slot`, `item_name`, `amount`, `metadata`) VALUES (%d, %d, '%e', %d, '%e')",
 				PropertyData[propId][propDbID], i, itemName, amount, metadata
