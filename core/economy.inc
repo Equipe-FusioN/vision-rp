@@ -115,7 +115,7 @@ stock bool:VRP_TakeBank(playerid, amount, const reason[] = "Bank Withdraw")
 
 stock bool:VRP_TransferBank(fromPlayer, toPlayer, amount, const reason[] = "Transfer")
 {
-	if (!VRP_IsCharacterLoaded(fromPlayer) || !VRP_IsCharacterLoaded(toPlayer)) return false;
+	if (!VRP_IsEconomyLoaded(fromPlayer) || !VRP_IsEconomyLoaded(toPlayer)) return false;
 	if (!VRP_TakeBank(fromPlayer, amount, reason)) return false;
 
 	VRP_GiveBank(toPlayer, amount, reason);
@@ -201,14 +201,16 @@ stock bool:VRP_FetchBankStatement(playerid, limit = 15)
 		"SELECT `type`, `amount`, `description`, `created_at` FROM `vrp_bank_transactions` WHERE `character_id` = %d ORDER BY `id` DESC LIMIT %d",
 		VRP_GetCharacterID(playerid), limit
 	);
-	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnStatementFetch", "d", playerid);
+	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnStatementFetch", "dd",
+		playerid, VRP_GetPlayerSessionToken(playerid)
+	);
 	return true;
 }
 
-forward VRP_Internal_OnStatementFetch(playerid);
-public VRP_Internal_OnStatementFetch(playerid)
+forward VRP_Internal_OnStatementFetch(playerid, sessionToken);
+public VRP_Internal_OnStatementFetch(playerid, sessionToken)
 {
-	if (!IsPlayerConnected(playerid)) return 0;
+	if (!VRP_IsPlayerSessionValid(playerid, sessionToken) || !VRP_IsEconomyLoaded(playerid)) return 0;
 	CallLocalFunction("VRP_OnBankStatementFetched", "dd", playerid, cache_num_rows());
 	return 1;
 }
@@ -246,21 +248,27 @@ public VRP_Internal_OnInvoiceInsert(targetCharId, amount, const title[])
 
 stock VRP_PayInvoice(playerid, invoiceId)
 {
-	if (!VRP_IsCharacterLoaded(playerid)) return 0;
+	if (!VRP_IsEconomyLoaded(playerid) || invoiceId <= 0) return 0;
 
 	new query[160];
 	mysql_format(VRP_GetDatabase(), query, sizeof(query),
 		"SELECT `amount` FROM `vrp_invoices` WHERE `id` = %d AND `target_char_id` = %d AND `is_paid` = 0 LIMIT 1",
 		invoiceId, VRP_GetCharacterID(playerid)
 	);
-	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnInvoiceFetch", "dd", playerid, invoiceId);
+	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnInvoiceFetch", "dddd",
+		playerid, invoiceId, VRP_GetPlayerSessionToken(playerid), VRP_GetCharacterID(playerid)
+	);
 	return 1;
 }
 
-forward VRP_Internal_OnInvoiceFetch(playerid, invoiceId);
-public VRP_Internal_OnInvoiceFetch(playerid, invoiceId)
+forward VRP_Internal_OnInvoiceFetch(playerid, invoiceId, sessionToken, characterId);
+public VRP_Internal_OnInvoiceFetch(playerid, invoiceId, sessionToken, characterId)
 {
-	if (!IsPlayerConnected(playerid) || cache_num_rows() == 0) return 0;
+	if (!VRP_IsPlayerSessionValid(playerid, sessionToken)
+		|| !VRP_IsCharacterLoaded(playerid)
+		|| VRP_GetCharacterID(playerid) != characterId
+		|| !VRP_IsEconomyLoaded(playerid)
+		|| cache_num_rows() == 0) return 0;
 
 	new amount;
 	cache_get_value_name_int(0, "amount", amount);
