@@ -211,10 +211,10 @@ stock VRP_RunCompileCoverage()
 	boolVal = VRP_CanPlayerCraft(playerid, recId);
 	VRP_StartCrafting(playerid, recId);
 
-	boolVal = VRP_AreCharacterAccessoriesLoaded(playerid);
+	boolVal = VRP_AreCharAccessoriesLoaded(playerid);
 	VRP_SetCharacterSkin(playerid, 294);
 	VRP_SetCharacterAccessory(playerid, 0, 18926, 2);
-	VRP_ReapplyCharacterAccessories(playerid);
+	VRP_ReapplyCharAccessories(playerid);
 	VRP_RemoveCharacterAccessory(playerid, 0);
 
 	VRP_GetPlayerPhoneNumber(playerid, strBuf, sizeof(strBuf));
@@ -258,12 +258,12 @@ public VRP_OnInventoryLoaded(playerid, characterId)
 	return 1;
 }
 
-public VRP_OnInventoryPendingItemFailed(playerid, const itemName[], amount)
+public VRP_OnInventoryPendingItemFail(playerid, const itemName[], amount)
 {
 	return 1;
 }
 
-public VRP_OnInventoryAsyncGiveResult(playerid, requestId, sessionToken, characterId, bool:success)
+public VRP_OnInvAsyncGiveResult(playerid, requestId, sessionToken, characterId, bool:success)
 {
 	return 1;
 }
@@ -288,7 +288,7 @@ public VRP_OnPlayerJobsLoaded(playerid, characterId)
 	return 1;
 }
 
-public VRP_OnCharacterAccessoriesLoaded(playerid, characterId)
+public VRP_OnCharAccessoriesLoaded(playerid, characterId)
 {
 	return 1;
 }

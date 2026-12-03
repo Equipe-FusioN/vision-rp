@@ -188,8 +188,7 @@ stock VRP_LoginAccount(playerid, const username[], const password[])
 	AccountData[playerid][accPending] = true;
 	new query[320];
 	mysql_format(VRP_GetDatabase(), query, sizeof(query),
-		"SELECT id, username, password_hash, admin_level, vip_level, is_banned, ban_expires_at "
-		"FROM vrp_accounts WHERE username = '%e' LIMIT 1",
+		"SELECT id, username, password_hash, admin_level, vip_level, is_banned, ban_expires_at FROM vrp_accounts WHERE username = '%e' LIMIT 1",
 		username
 	);
 	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnAccountFetch", "dssd",
@@ -226,8 +225,7 @@ public VRP_Internal_OnAccountFetch(playerid, const username[], const password[],
 	{
 		new unbanQuery[192];
 		mysql_format(VRP_GetDatabase(), unbanQuery, sizeof(unbanQuery),
-			"UPDATE vrp_accounts SET is_banned = 0, ban_reason = '', ban_expires_at = 0 "
-			"WHERE id = %d AND is_banned = 1 AND ban_expires_at <= %d",
+			"UPDATE vrp_accounts SET is_banned = 0, ban_reason = '', ban_expires_at = 0 WHERE id = %d AND is_banned = 1 AND ban_expires_at <= %d",
 			accountId, gettime()
 		);
 		mysql_tquery(VRP_GetDatabase(), unbanQuery);

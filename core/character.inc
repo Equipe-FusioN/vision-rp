@@ -33,7 +33,7 @@ forward VRP_OnCharacterLoadFailed(playerid);
 forward VRP_OnCharacterLoaded(playerid, characterId);
 forward VRP_OnCharacterSaved(playerid, characterId);
 forward VRP_OnCharacterSaveResult(playerid, characterId, bool:success);
-forward VRP_OnCharacterSaveQueued(playerid, characterId);
+forward VRP_OnCharSaveQueue(playerid, characterId);
 
 stock bool:VRP_IsCharacterLoaded(playerid)
 {
@@ -84,8 +84,7 @@ stock VRP_CreateCharacter(playerid, skin, Float:x, Float:y, Float:z, Float:a = 0
 
 	new query[384];
 	mysql_format(VRP_GetDatabase(), query, sizeof(query),
-		"INSERT INTO vrp_characters (account_id, name, skin, pos_x, pos_y, pos_z, pos_a) "
-		"VALUES (%d, '%e', %d, %f, %f, %f, %f)",
+		"INSERT INTO vrp_characters (account_id, name, skin, pos_x, pos_y, pos_z, pos_a) VALUES (%d, '%e', %d, %f, %f, %f, %f)",
 		VRP_GetAccountID(playerid), username, skin, x, y, z, a
 	);
 	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnCharCreate", "ddd",
@@ -207,8 +206,7 @@ stock VRP_SaveCharacter(playerid)
 
 	new query[384];
 	mysql_format(VRP_GetDatabase(), query, sizeof(query),
-		"UPDATE vrp_characters SET skin = %d, pos_x = %f, pos_y = %f, pos_z = %f, pos_a = %f, "
-		"interior = %d, vw = %d, health = %f, armour = %f WHERE id = %d",
+		"UPDATE vrp_characters SET skin = %d, pos_x = %f, pos_y = %f, pos_z = %f, pos_a = %f, interior = %d, vw = %d, health = %f, armour = %f WHERE id = %d",
 		CharacterData[playerid][charSkin], x, y, z, a,
 		CharacterData[playerid][charInterior], CharacterData[playerid][charVW],
 		hp, ap, CharacterData[playerid][charID]
@@ -216,7 +214,7 @@ stock VRP_SaveCharacter(playerid)
 	CharacterData[playerid][charPending] = true;
 	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnCharacterSaved", "ddd",
 		playerid, CharacterData[playerid][charSessionToken], CharacterData[playerid][charID]);
-	CallLocalFunction("VRP_OnCharacterSaveQueued", "dd", playerid, CharacterData[playerid][charID]);
+	CallLocalFunction("VRP_OnCharSaveQueue", "dd", playerid, CharacterData[playerid][charID]);
 	return 1;
 }
 

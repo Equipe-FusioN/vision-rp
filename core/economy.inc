@@ -90,7 +90,7 @@ stock bool:VRP_GiveCash(playerid, amount, const reason[] = "System")
 		"UPDATE `vrp_characters` SET `cash` = `cash` + %d WHERE `id` = %d AND `cash` <= %d",
 		amount, VRP_GetCharacterID(playerid), 2147483647 - amount
 	);
-	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnCashMutationUpdated", "ddddds",
+	mysql_tquery(VRP_GetDatabase(), query, "VRP_Intern_OnCashMutationUpdate", "ddddds",
 		playerid, VRP_GetPlayerSessionToken(playerid), VRP_GetCharacterID(playerid), amount, 1, reason);
 	CallLocalFunction("VRP_OnMoneyChanged", "ddds", playerid, EconomyData[playerid][ecoCash], old, reason);
 	return true;
@@ -110,14 +110,14 @@ stock bool:VRP_TakeCash(playerid, amount, const reason[] = "System")
 		"UPDATE `vrp_characters` SET `cash` = `cash` - %d WHERE `id` = %d AND `cash` >= %d",
 		amount, VRP_GetCharacterID(playerid), amount
 	);
-	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnCashMutationUpdated", "ddddds",
+	mysql_tquery(VRP_GetDatabase(), query, "VRP_Intern_OnCashMutationUpdate", "ddddds",
 		playerid, VRP_GetPlayerSessionToken(playerid), VRP_GetCharacterID(playerid), amount, 0, reason);
 	CallLocalFunction("VRP_OnMoneyChanged", "ddds", playerid, EconomyData[playerid][ecoCash], old, reason);
 	return true;
 }
 
-forward VRP_Internal_OnCashMutationUpdated(playerid, sessionToken, characterId, amount, bool:isCredit, const reason[]);
-public VRP_Internal_OnCashMutationUpdated(playerid, sessionToken, characterId, amount, bool:isCredit, const reason[])
+forward VRP_Intern_OnCashMutationUpdate(playerid, sessionToken, characterId, amount, bool:isCredit, const reason[]);
+public VRP_Intern_OnCashMutationUpdate(playerid, sessionToken, characterId, amount, bool:isCredit, const reason[])
 {
 	if (cache_affected_rows() > 0) return 1;
 	if (!VRP_IsPlayerSessionValid(playerid, sessionToken)
@@ -158,7 +158,7 @@ stock bool:VRP_GiveBank(playerid, amount, const reason[] = "Bank Deposit")
 		"UPDATE `vrp_characters` SET `bank` = `bank` + %d WHERE `id` = %d AND `bank` <= %d",
 		amount, VRP_GetCharacterID(playerid), 2147483647 - amount
 	);
-	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnBankMutationUpdated", "dddddds",
+	mysql_tquery(VRP_GetDatabase(), query, "VRP_Intern_OnBankMutationUpdate", "dddddds",
 		playerid, VRP_GetPlayerSessionToken(playerid), VRP_GetCharacterID(playerid),
 		amount, oldBank, 1, reason
 	);
@@ -178,15 +178,15 @@ stock bool:VRP_TakeBank(playerid, amount, const reason[] = "Bank Withdraw")
 		"UPDATE `vrp_characters` SET `bank` = `bank` - %d WHERE `id` = %d AND `bank` >= %d",
 		amount, VRP_GetCharacterID(playerid), amount
 	);
-	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnBankMutationUpdated", "dddddds",
+	mysql_tquery(VRP_GetDatabase(), query, "VRP_Intern_OnBankMutationUpdate", "dddddds",
 		playerid, VRP_GetPlayerSessionToken(playerid), VRP_GetCharacterID(playerid),
 		amount, oldBank, 0, reason
 	);
 	return true;
 }
 
-forward VRP_Internal_OnBankMutationUpdated(playerid, sessionToken, characterId, amount, oldBank, bool:isCredit, const reason[]);
-public VRP_Internal_OnBankMutationUpdated(playerid, sessionToken, characterId, amount, oldBank, bool:isCredit, const reason[])
+forward VRP_Intern_OnBankMutationUpdate(playerid, sessionToken, characterId, amount, oldBank, bool:isCredit, const reason[]);
+public VRP_Intern_OnBankMutationUpdate(playerid, sessionToken, characterId, amount, oldBank, bool:isCredit, const reason[])
 {
 	if (cache_affected_rows() <= 0)
 	{
@@ -235,13 +235,13 @@ stock bool:VRP_TransferBank(fromPlayer, toPlayer, amount, const reason[] = "Tran
 
 	new query[384];
 	mysql_format(VRP_GetDatabase(), query, sizeof(query),
-		"UPDATE `vrp_characters` AS src "
-		"INNER JOIN `vrp_characters` AS dst ON dst.`id` = %d "
-		"SET src.`bank` = src.`bank` - %d, dst.`bank` = dst.`bank` + %d "
-		"WHERE src.`id` = %d AND src.`bank` >= %d AND dst.`bank` <= %d",
+		"UPDATE `vrp_characters` AS src \
+		INNER JOIN `vrp_characters` AS dst ON dst.`id` = %d \
+		SET src.`bank` = src.`bank` - %d, dst.`bank` = dst.`bank` + %d \
+		WHERE src.`id` = %d AND src.`bank` >= %d AND dst.`bank` <= %d",
 		toCharacterId, amount, amount, fromCharacterId, amount, 2147483647 - amount
 	);
-	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnBankTransferUpdated", "ddddddddds",
+	mysql_tquery(VRP_GetDatabase(), query, "VRP_Intern_OnBankTransferUpdate", "ddddddddds",
 		fromPlayer, toPlayer, fromCharacterId, toCharacterId,
 		VRP_GetPlayerSessionToken(fromPlayer), VRP_GetPlayerSessionToken(toPlayer),
 		amount, oldFromBank, oldToBank, reason
@@ -249,8 +249,8 @@ stock bool:VRP_TransferBank(fromPlayer, toPlayer, amount, const reason[] = "Tran
 	return true;
 }
 
-forward VRP_Internal_OnBankTransferUpdated(fromPlayer, toPlayer, fromCharacterId, toCharacterId, fromToken, toToken, amount, oldFromBank, oldToBank, const reason[]);
-public VRP_Internal_OnBankTransferUpdated(fromPlayer, toPlayer, fromCharacterId, toCharacterId, fromToken, toToken, amount, oldFromBank, oldToBank, const reason[])
+forward VRP_Intern_OnBankTransferUpdate(fromPlayer, toPlayer, fromCharacterId, toCharacterId, fromToken, toToken, amount, oldFromBank, oldToBank, const reason[]);
+public VRP_Intern_OnBankTransferUpdate(fromPlayer, toPlayer, fromCharacterId, toCharacterId, fromToken, toToken, amount, oldFromBank, oldToBank, const reason[])
 {
 	if (cache_affected_rows() <= 0)
 	{
@@ -281,15 +281,15 @@ public VRP_Internal_OnBankTransferUpdated(fromPlayer, toPlayer, fromCharacterId,
 		"SELECT `id`, `bank` FROM `vrp_characters` WHERE `id` IN (%d, %d)",
 		fromCharacterId, toCharacterId
 	);
-	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnBankTransferFetched", "ddddddddds",
+	mysql_tquery(VRP_GetDatabase(), query, "VRP_Intern_OnBankTransferFetch", "ddddddddds",
 		fromPlayer, toPlayer, fromCharacterId, toCharacterId, fromToken, toToken,
 		amount, oldFromBank, oldToBank, reason
 	);
 	return 1;
 }
 
-forward VRP_Internal_OnBankTransferFetched(fromPlayer, toPlayer, fromCharacterId, toCharacterId, fromToken, toToken, amount, oldFromBank, oldToBank, const reason[]);
-public VRP_Internal_OnBankTransferFetched(fromPlayer, toPlayer, fromCharacterId, toCharacterId, fromToken, toToken, amount, oldFromBank, oldToBank, const reason[])
+forward VRP_Intern_OnBankTransferFetch(fromPlayer, toPlayer, fromCharacterId, toCharacterId, fromToken, toToken, amount, oldFromBank, oldToBank, const reason[]);
+public VRP_Intern_OnBankTransferFetch(fromPlayer, toPlayer, fromCharacterId, toCharacterId, fromToken, toToken, amount, oldFromBank, oldToBank, const reason[])
 {
 	if (cache_num_rows() == 2)
 	{
@@ -341,7 +341,7 @@ stock bool:VRP_GiveDirtyMoney(playerid, amount, const reason[] = "Illegal Activi
 	mysql_format(VRP_GetDatabase(), query, sizeof(query),
 		"UPDATE `vrp_characters` SET `dirty_money` = `dirty_money` + %d WHERE `id` = %d AND `dirty_money` <= %d",
 		amount, VRP_GetCharacterID(playerid), 2147483647 - amount);
-	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnDirtyMoneyMutationUpdated", "ddddds",
+	mysql_tquery(VRP_GetDatabase(), query, "VRP_Intern_OnDirtMoneyMutateUpd", "ddddds",
 		playerid, VRP_GetPlayerSessionToken(playerid), VRP_GetCharacterID(playerid), amount, 1, reason);
 	CallLocalFunction("VRP_OnDirtyMoneyChanged", "ddds", playerid, EconomyData[playerid][ecoDirtyMoney], old, reason);
 	return true;
@@ -357,14 +357,14 @@ stock bool:VRP_TakeDirtyMoney(playerid, amount, const reason[] = "System")
 	mysql_format(VRP_GetDatabase(), query, sizeof(query),
 		"UPDATE `vrp_characters` SET `dirty_money` = `dirty_money` - %d WHERE `id` = %d AND `dirty_money` >= %d",
 		amount, VRP_GetCharacterID(playerid), amount);
-	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnDirtyMoneyMutationUpdated", "ddddds",
+	mysql_tquery(VRP_GetDatabase(), query, "VRP_Intern_OnDirtMoneyMutateUpd", "ddddds",
 		playerid, VRP_GetPlayerSessionToken(playerid), VRP_GetCharacterID(playerid), amount, 0, reason);
 	CallLocalFunction("VRP_OnDirtyMoneyChanged", "ddds", playerid, EconomyData[playerid][ecoDirtyMoney], old, reason);
 	return true;
 }
 
-forward VRP_Internal_OnDirtyMoneyMutationUpdated(playerid, sessionToken, characterId, amount, bool:isCredit, const reason[]);
-public VRP_Internal_OnDirtyMoneyMutationUpdated(playerid, sessionToken, characterId, amount, bool:isCredit, const reason[])
+forward VRP_Intern_OnDirtMoneyMutateUpd(playerid, sessionToken, characterId, amount, bool:isCredit, const reason[]);
+public VRP_Intern_OnDirtMoneyMutateUpd(playerid, sessionToken, characterId, amount, bool:isCredit, const reason[])
 {
 	if (cache_affected_rows() > 0) return 1;
 	if (!VRP_IsPlayerSessionValid(playerid, sessionToken)
@@ -410,15 +410,13 @@ stock bool:VRP_LaunderMoney(playerid, dirtyAmount, Float:feePercent = 20.0, bool
 	if (toBank)
 	{
 		mysql_format(VRP_GetDatabase(), query, sizeof(query),
-			"UPDATE `vrp_characters` SET `dirty_money` = `dirty_money` - %d, `bank` = `bank` + %d "
-			"WHERE `id` = %d AND `dirty_money` >= %d AND `bank` <= %d",
+			"UPDATE `vrp_characters` SET `dirty_money` = `dirty_money` - %d, `bank` = `bank` + %d WHERE `id` = %d AND `dirty_money` >= %d AND `bank` <= %d",
 			dirtyAmount, cleanReceived, VRP_GetCharacterID(playerid), dirtyAmount, 2147483647 - cleanReceived);
 	}
 	else
 	{
 		mysql_format(VRP_GetDatabase(), query, sizeof(query),
-			"UPDATE `vrp_characters` SET `dirty_money` = `dirty_money` - %d, `cash` = `cash` + %d "
-			"WHERE `id` = %d AND `dirty_money` >= %d AND `cash` <= %d",
+			"UPDATE `vrp_characters` SET `dirty_money` = `dirty_money` - %d, `cash` = `cash` + %d WHERE `id` = %d AND `dirty_money` >= %d AND `cash` <= %d",
 			dirtyAmount, cleanReceived, VRP_GetCharacterID(playerid), dirtyAmount, 2147483647 - cleanReceived);
 	}
 	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnMoneyLaundered", "dddddddddd",
@@ -437,8 +435,7 @@ public VRP_Internal_OnMoneyLaundered(playerid, sessionToken, characterId, dirtyA
 		{
 			new logQuery[256];
 			mysql_format(VRP_GetDatabase(), logQuery, sizeof(logQuery),
-				"INSERT INTO `vrp_bank_transactions` (`character_id`, `type`, `amount`, `description`) "
-				"VALUES (%d, 'credit', %d, 'Laundered Funds')", characterId, cleanReceived);
+				"INSERT INTO `vrp_bank_transactions` (`character_id`, `type`, `amount`, `description`) VALUES (%d, 'credit', %d, 'Laundered Funds')", characterId, cleanReceived);
 			mysql_tquery(VRP_GetDatabase(), logQuery);
 		}
 	}
@@ -572,40 +569,40 @@ stock VRP_PayInvoice(playerid, invoiceId)
 
 	new query[320];
 	mysql_format(VRP_GetDatabase(), query, sizeof(query),
-		"UPDATE `vrp_invoices` AS i "
-		"INNER JOIN `vrp_characters` AS c ON c.`id` = i.`target_char_id` "
-		"SET i.`is_paid` = 1, c.`bank` = c.`bank` - i.`amount` "
-		"WHERE i.`id` = %d AND i.`target_char_id` = %d "
-		"AND i.`is_paid` = 0 AND c.`bank` >= i.`amount`",
+		"UPDATE `vrp_invoices` AS i \
+		INNER JOIN `vrp_characters` AS c ON c.`id` = i.`target_char_id` \
+		SET i.`is_paid` = 1, c.`bank` = c.`bank` - i.`amount` \
+		WHERE i.`id` = %d AND i.`target_char_id` = %d \
+		AND i.`is_paid` = 0 AND c.`bank` >= i.`amount`",
 		invoiceId, VRP_GetCharacterID(playerid)
 	);
-	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnInvoicePaymentUpdated", "dddd",
+	mysql_tquery(VRP_GetDatabase(), query, "VRP_Intern_OnInvoicePaymentUpd", "dddd",
 		playerid, invoiceId, VRP_GetPlayerSessionToken(playerid), VRP_GetCharacterID(playerid)
 	);
 	return 1;
 }
 
-forward VRP_Internal_OnInvoicePaymentUpdated(playerid, invoiceId, sessionToken, characterId);
-public VRP_Internal_OnInvoicePaymentUpdated(playerid, invoiceId, sessionToken, characterId)
+forward VRP_Intern_OnInvoicePaymentUpd(playerid, invoiceId, sessionToken, characterId);
+public VRP_Intern_OnInvoicePaymentUpd(playerid, invoiceId, sessionToken, characterId)
 {
 	// A única atualização que vence altera simultaneamente a fatura e o saldo.
 	if (cache_affected_rows() <= 0) return 0;
 
 	new query[192];
 	mysql_format(VRP_GetDatabase(), query, sizeof(query),
-		"SELECT i.`amount`, c.`bank` FROM `vrp_invoices` AS i "
-		"INNER JOIN `vrp_characters` AS c ON c.`id` = i.`target_char_id` "
-		"WHERE i.`id` = %d AND i.`target_char_id` = %d AND i.`is_paid` = 1 LIMIT 1",
+		"SELECT i.`amount`, c.`bank` FROM `vrp_invoices` AS i \
+		INNER JOIN `vrp_characters` AS c ON c.`id` = i.`target_char_id` \
+		WHERE i.`id` = %d AND i.`target_char_id` = %d AND i.`is_paid` = 1 LIMIT 1",
 		invoiceId, characterId
 	);
-	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnInvoicePaymentFetched", "dddd",
+	mysql_tquery(VRP_GetDatabase(), query, "VRP_Intern_OnInvoicePayFetch", "dddd",
 		playerid, invoiceId, sessionToken, characterId
 	);
 	return 1;
 }
 
-forward VRP_Internal_OnInvoicePaymentFetched(playerid, invoiceId, sessionToken, characterId);
-public VRP_Internal_OnInvoicePaymentFetched(playerid, invoiceId, sessionToken, characterId)
+forward VRP_Intern_OnInvoicePayFetch(playerid, invoiceId, sessionToken, characterId);
+public VRP_Intern_OnInvoicePayFetch(playerid, invoiceId, sessionToken, characterId)
 {
 	if (cache_num_rows() == 0)
 	{

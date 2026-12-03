@@ -24,8 +24,8 @@ enum E_VRP_ACCESSORY_SLOT
 static PlayerAccessories[MAX_PLAYERS][VRP_MAX_ATTACHED_ACCESSORIES][E_VRP_ACCESSORY_SLOT];
 static bool:PlayerAccessoriesLoaded[MAX_PLAYERS];
 
-forward VRP_OnCharacterAccessoriesLoaded(playerid, characterId);
-stock bool:VRP_AreCharacterAccessoriesLoaded(playerid)
+forward VRP_OnCharAccessoriesLoaded(playerid, characterId);
+stock bool:VRP_AreCharAccessoriesLoaded(playerid)
 {
 	return (VRP_IsCharacterLoaded(playerid) && PlayerAccessoriesLoaded[playerid]);
 }
@@ -55,7 +55,7 @@ stock bool:VRP_SetCharacterSkin(playerid, skinId)
 // Equipar e salvar acessório (boné, óculos, mochila, máscara, etc.)
 stock bool:VRP_SetCharacterAccessory(playerid, slot, modelId, boneId, Float:fOffsetX = 0.0, Float:fOffsetY = 0.0, Float:fOffsetZ = 0.0, Float:fRotX = 0.0, Float:fRotY = 0.0, Float:fRotZ = 0.0, Float:fScaleX = 1.0, Float:fScaleY = 1.0, Float:fScaleZ = 1.0)
 {
-	if (!VRP_AreCharacterAccessoriesLoaded(playerid)) return false;
+	if (!VRP_AreCharAccessoriesLoaded(playerid)) return false;
 	if (slot < 0 || slot >= VRP_MAX_ATTACHED_ACCESSORIES) return false;
 
 	PlayerAccessories[playerid][slot][accSlotUsed] = true;
@@ -88,7 +88,7 @@ stock bool:VRP_SetCharacterAccessory(playerid, slot, modelId, boneId, Float:fOff
 // Remover acessório
 stock bool:VRP_RemoveCharacterAccessory(playerid, slot)
 {
-	if (!VRP_AreCharacterAccessoriesLoaded(playerid)) return false;
+	if (!VRP_AreCharAccessoriesLoaded(playerid)) return false;
 	if (slot < 0 || slot >= VRP_MAX_ATTACHED_ACCESSORIES || !PlayerAccessories[playerid][slot][accSlotUsed]) return false;
 
 	PlayerAccessories[playerid][slot][accSlotUsed] = false;
@@ -106,9 +106,9 @@ stock bool:VRP_RemoveCharacterAccessory(playerid, slot)
 }
 
 // Reaplicar acessórios (útil após OnPlayerSpawn)
-stock VRP_ReapplyCharacterAccessories(playerid)
+stock VRP_ReapplyCharAccessories(playerid)
 {
-	if (!VRP_AreCharacterAccessoriesLoaded(playerid)) return 0;
+	if (!VRP_AreCharAccessoriesLoaded(playerid)) return 0;
 	for (new s = 0; s < VRP_MAX_ATTACHED_ACCESSORIES; s++)
 	{
 		if (PlayerAccessories[playerid][s][accSlotUsed])
@@ -128,6 +128,7 @@ stock VRP_ReapplyCharacterAccessories(playerid)
 			);
 		}
 	}
+	return 1;
 }
 
 hook VRP_OnCharacterLoaded(playerid, characterId)
@@ -174,8 +175,8 @@ public VRP_Internal_OnAccLoaded(playerid, sessionToken, characterId)
 		}
 	}
 	PlayerAccessoriesLoaded[playerid] = true;
-	VRP_ReapplyCharacterAccessories(playerid);
-	CallLocalFunction("VRP_OnCharacterAccessoriesLoaded", "dd", playerid, characterId);
+	VRP_ReapplyCharAccessories(playerid);
+	CallLocalFunction("VRP_OnCharAccessoriesLoaded", "dd", playerid, characterId);
 	return 1;
 }
 
@@ -183,7 +184,7 @@ hook OnPlayerSpawn(playerid)
 {
 	if (VRP_IsCharacterLoaded(playerid))
 	{
-		VRP_ReapplyCharacterAccessories(playerid);
+		VRP_ReapplyCharAccessories(playerid);
 	}
 	return 1;
 }

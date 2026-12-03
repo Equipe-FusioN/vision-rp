@@ -176,7 +176,7 @@ public VRP_Internal_OnJobTaskSettled(playerid, sessionToken, characterId, jobId)
 				new refresh[160];
 				mysql_format(VRP_GetDatabase(), refresh, sizeof(refresh),
 					"SELECT `cash` FROM `vrp_characters` WHERE `id` = %d LIMIT 1", characterId);
-				mysql_tquery(VRP_GetDatabase(), refresh, "VRP_Internal_OnJobPayoutCacheRefresh", "ddd",
+				mysql_tquery(VRP_GetDatabase(), refresh, "VRP_Intern_OnJobPayCacheRefresh", "ddd",
 					playerid, VRP_GetPlayerSessionToken(playerid), characterId);
 			}
 		}
@@ -198,8 +198,8 @@ public VRP_Internal_OnJobTaskSettled(playerid, sessionToken, characterId, jobId)
 	return success;
 }
 
-forward VRP_Internal_OnJobPayoutCacheRefresh(playerid, sessionToken, characterId);
-public VRP_Internal_OnJobPayoutCacheRefresh(playerid, sessionToken, characterId)
+forward VRP_Intern_OnJobPayCacheRefresh(playerid, sessionToken, characterId);
+public VRP_Intern_OnJobPayCacheRefresh(playerid, sessionToken, characterId)
 {
 	if (!VRP_IsPlayerSessionValid(playerid, sessionToken) || !VRP_IsCharacterLoaded(playerid)
 		|| VRP_GetCharacterID(playerid) != characterId || !VRP_IsEconomyLoaded(playerid)

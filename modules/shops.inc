@@ -113,7 +113,7 @@ stock VRP_BuyShopItem(playerid, shopId, slot, amount = 1, bool:useBank = false)
 	{
 		mysql_format(VRP_GetDatabase(), query, sizeof(query),
 			"SELECT id FROM vrp_characters WHERE id = %d", characterId);
-		mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnFreeShopPurchaseChecked", "dddddddds",
+		mysql_tquery(VRP_GetDatabase(), query, "VRP_Intern_OnFreeShopPurchCheck", "dddddddds",
 			playerid, VRP_GetPlayerSessionToken(playerid), characterId, shopId, slot, amount, totalPrice, useBank, ShopItemNames[shopId][slot]);
 		return 1;
 	}
@@ -130,13 +130,13 @@ stock VRP_BuyShopItem(playerid, shopId, slot, amount = 1, bool:useBank = false)
 			"UPDATE vrp_characters SET cash = cash - %d WHERE id = %d AND cash >= %d",
 			totalPrice, characterId, totalPrice);
 	}
-	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnShopPurchaseDebited", "dddddddds",
+	mysql_tquery(VRP_GetDatabase(), query, "VRP_Intern_OnShopPurchaseDebit", "dddddddds",
 		playerid, VRP_GetPlayerSessionToken(playerid), characterId, shopId, slot, amount, totalPrice, useBank, ShopItemNames[shopId][slot]);
 	return 1;
 }
 
-forward VRP_Internal_OnFreeShopPurchaseChecked(playerid, sessionToken, characterId, shopId, slot, amount, totalPrice, bool:useBank, const itemName[]);
-public VRP_Internal_OnFreeShopPurchaseChecked(playerid, sessionToken, characterId, shopId, slot, amount, totalPrice, bool:useBank, const itemName[])
+forward VRP_Intern_OnFreeShopPurchCheck(playerid, sessionToken, characterId, shopId, slot, amount, totalPrice, bool:useBank, const itemName[]);
+public VRP_Intern_OnFreeShopPurchCheck(playerid, sessionToken, characterId, shopId, slot, amount, totalPrice, bool:useBank, const itemName[])
 {
 	if (cache_num_rows() != 1)
 	{
@@ -151,12 +151,12 @@ public VRP_Internal_OnFreeShopPurchaseChecked(playerid, sessionToken, characterI
 		if (ShopPendingSessionToken[playerid] == sessionToken) ShopPurchasePending[playerid] = false;
 		return 0;
 	}
-	VRP_Internal_CompleteShopPurchase(playerid, sessionToken, characterId, shopId, slot, amount, totalPrice, useBank, itemName);
+	VRP_Intern_CompleteShopPurchase(playerid, sessionToken, characterId, shopId, slot, amount, totalPrice, useBank, itemName);
 	return 1;
 }
 
-forward VRP_Internal_OnShopPurchaseDebited(playerid, sessionToken, characterId, shopId, slot, amount, totalPrice, bool:useBank, const itemName[]);
-public VRP_Internal_OnShopPurchaseDebited(playerid, sessionToken, characterId, shopId, slot, amount, totalPrice, bool:useBank, const itemName[])
+forward VRP_Intern_OnShopPurchaseDebit(playerid, sessionToken, characterId, shopId, slot, amount, totalPrice, bool:useBank, const itemName[]);
+public VRP_Intern_OnShopPurchaseDebit(playerid, sessionToken, characterId, shopId, slot, amount, totalPrice, bool:useBank, const itemName[])
 {
 	if (cache_affected_rows() <= 0)
 	{
@@ -184,11 +184,11 @@ public VRP_Internal_OnShopPurchaseDebited(playerid, sessionToken, characterId, s
 	else
 		VRP_ApplyCashBalanceUpdate(playerid, VRP_GetCash(playerid) - totalPrice, "Shop Purchase");
 
-	VRP_Internal_CompleteShopPurchase(playerid, sessionToken, characterId, shopId, slot, amount, totalPrice, useBank, itemName);
+	VRP_Intern_CompleteShopPurchase(playerid, sessionToken, characterId, shopId, slot, amount, totalPrice, useBank, itemName);
 	return 1;
 }
 
-static stock VRP_Internal_CompleteShopPurchase(playerid, sessionToken, characterId, shopId, slot, amount, totalPrice, bool:useBank, const itemName[])
+static stock VRP_Intern_CompleteShopPurchase(playerid, sessionToken, characterId, shopId, slot, amount, totalPrice, bool:useBank, const itemName[])
 {
 	if (!VRP_IsPlayerSessionValid(playerid, sessionToken)
 		|| !VRP_IsCharacterLoaded(playerid) || VRP_GetCharacterID(playerid) != characterId) return 0;
@@ -200,7 +200,7 @@ static stock VRP_Internal_CompleteShopPurchase(playerid, sessionToken, character
 	return 1;
 }
 
-hook VRP_OnInventoryAsyncGiveResult(playerid, requestId, sessionToken, characterId, bool:success)
+hook VRP_OnInvAsyncGiveResult(playerid, requestId, sessionToken, characterId, bool:success)
 {
 	if (playerid < 0 || playerid >= MAX_PLAYERS
 		|| !ShopPurchasePending[playerid]
@@ -247,13 +247,13 @@ static stock VRP_Internal_RefundShopPurchase(characterId, totalPrice, bool:useBa
 	else
 		mysql_format(VRP_GetDatabase(), query, sizeof(query),
 			"UPDATE vrp_characters SET cash = cash + %d WHERE id = %d", totalPrice, characterId);
-	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnShopPurchaseRefunded", "ddddddds",
+	mysql_tquery(VRP_GetDatabase(), query, "VRP_Intern_OnShopPurchaseRefund", "ddddddds",
 		playerid, sessionToken, characterId, shopId, amount, totalPrice, useBank, itemName);
 	return 1;
 }
 
-forward VRP_Internal_OnShopPurchaseRefunded(playerid, sessionToken, characterId, shopId, amount, totalPrice, bool:useBank, const itemName[]);
-public VRP_Internal_OnShopPurchaseRefunded(playerid, sessionToken, characterId, shopId, amount, totalPrice, bool:useBank, const itemName[])
+forward VRP_Intern_OnShopPurchaseRefund(playerid, sessionToken, characterId, shopId, amount, totalPrice, bool:useBank, const itemName[]);
+public VRP_Intern_OnShopPurchaseRefund(playerid, sessionToken, characterId, shopId, amount, totalPrice, bool:useBank, const itemName[])
 {
 	new bool:refunded = (cache_affected_rows() > 0);
 	if (refunded && useBank)

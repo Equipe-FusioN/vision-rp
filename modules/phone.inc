@@ -46,13 +46,13 @@ stock VRP_AddPhoneContact(playerid, const contactName[], const contactNumber[])
 		"INSERT INTO `vrp_phone_contacts` (`character_id`, `contact_name`, `contact_number`) VALUES (%d, '%e', '%e')",
 		VRP_GetCharacterID(playerid), contactName, contactNumber
 	);
-	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnPhoneContactSaved", "ddd",
+	mysql_tquery(VRP_GetDatabase(), query, "VRP_Intern_OnPhoneContactSaved", "ddd",
 		playerid, VRP_GetPlayerSessionToken(playerid), VRP_GetCharacterID(playerid));
 	return 1;
 }
 
-forward VRP_Internal_OnPhoneContactSaved(playerid, sessionToken, characterId);
-public VRP_Internal_OnPhoneContactSaved(playerid, sessionToken, characterId)
+forward VRP_Intern_OnPhoneContactSaved(playerid, sessionToken, characterId);
+public VRP_Intern_OnPhoneContactSaved(playerid, sessionToken, characterId)
 {
 	new bool:success = (cache_errno() == 0);
 	if (VRP_IsPlayerSessionValid(playerid, sessionToken)

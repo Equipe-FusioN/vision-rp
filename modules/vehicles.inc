@@ -46,7 +46,7 @@ forward VRP_OnVehiclePurchaseFailed(playerid);
 forward VRP_OnVehicleSpawned(vrpVehId, gameVehId);
 forward VRP_OnVehicleDespawned(vrpVehId);
 forward VRP_OnVehicleSaveResult(vrpVehId, bool:success);
-forward VRP_OnVehicleTrunkMutationResult(vrpVehId, slot, bool:success);
+forward VRP_OnVehTrunkMutationResult(vrpVehId, slot, bool:success);
 forward VRP_OnVehicleLockChanged(vrpVehId, bool:locked);
 forward VRP_OnVehicleFuelUpdated(vrpVehId, gameVehId, Float:fuel);
 forward VRP_OnVehicleTrunkLoaded(vrpVehId, gameVehId);
@@ -159,7 +159,7 @@ stock bool:VRP_TakeItemFromTrunk(vrpVehId, slot, amount = 1)
 			"UPDATE `vrp_vehicle_trunks` SET `amount` = %d WHERE `vehicle_id` = %d AND `slot` = %d",
 			VehicleTrunk[vrpVehId][slot][tSlotAmount], VehicleData[vrpVehId][vehDbID], slot);
 	VehicleTrunkMutationPending[vrpVehId] = true;
-	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnTrunkMutationSaved", "dddss",
+	mysql_tquery(VRP_GetDatabase(), query, "VRP_Intern_OnTrunkMutationSaved", "dddss",
 		VehicleData[vrpVehId][vehDbID], slot, oldAmount, itemName, metadata);
 	return true;
 }
@@ -365,13 +365,13 @@ stock bool:VRP_SaveOwnedVehicle(vrpVehId)
 		VehicleData[vrpVehId][vehHealth], VehicleData[vrpVehId][vehFuel], modsStr, VehicleData[vrpVehId][vehDbID]
 	);
 	VehicleSavePending[vrpVehId] = true;
-	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnOwnedVehicleSaved", "dd",
+	mysql_tquery(VRP_GetDatabase(), query, "VRP_Intern_OnOwnedVehicleSaved", "dd",
 		vrpVehId, VehicleData[vrpVehId][vehDbID]);
 	return true;
 }
 
-forward VRP_Internal_OnOwnedVehicleSaved(vrpVehId, vehicleDbId);
-public VRP_Internal_OnOwnedVehicleSaved(vrpVehId, vehicleDbId)
+forward VRP_Intern_OnOwnedVehicleSaved(vrpVehId, vehicleDbId);
+public VRP_Intern_OnOwnedVehicleSaved(vrpVehId, vehicleDbId)
 {
 	if (vrpVehId < 0 || vrpVehId >= VRP_MAX_OWNED_VEHICLES
 		|| !Iter_Contains(VRP_SpawnedVehicles, vrpVehId)
@@ -424,15 +424,15 @@ stock bool:VRP_ToggleVehicleLock(vrpVehId)
 	return true;
 }
 
-forward VRP_Internal_OnTrunkMutationSaved(vehicleDbId, slot, oldAmount, const itemName[], const metadata[]);
-public VRP_Internal_OnTrunkMutationSaved(vehicleDbId, slot, oldAmount, const itemName[], const metadata[])
+forward VRP_Intern_OnTrunkMutationSaved(vehicleDbId, slot, oldAmount, const itemName[], const metadata[]);
+public VRP_Intern_OnTrunkMutationSaved(vehicleDbId, slot, oldAmount, const itemName[], const metadata[])
 {
 	new bool:success = (cache_affected_rows() > 0);
 	foreach (new i : VRP_SpawnedVehicles)
 	{
 		if (VehicleData[i][vehDbID] != vehicleDbId) continue;
 		VehicleTrunkMutationPending[i] = false;
-		CallLocalFunction("VRP_OnVehicleTrunkMutationResult", "ddd", i, slot, success);
+		CallLocalFunction("VRP_OnVehTrunkMutationResult", "ddd", i, slot, success);
 		if (!success && slot >= 0 && slot < VRP_VEHICLE_TRUNK_SLOTS)
 		{
 			if (oldAmount == 0)
@@ -470,7 +470,7 @@ stock bool:VRP_PutItemInTrunk(vrpVehId, const itemName[], amount = 1, const meta
                 "INSERT INTO vrp_vehicle_trunks (vehicle_id, slot, item_name, amount, metadata) VALUES (%d, %d, '%e', %d, '%e')",
             VehicleData[vrpVehId][vehDbID], i, itemName, amount, metadata);
             VehicleTrunkMutationPending[vrpVehId] = true;
-            mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnTrunkMutationSaved", "dddss",
+            mysql_tquery(VRP_GetDatabase(), query, "VRP_Intern_OnTrunkMutationSaved", "dddss",
                 VehicleData[vrpVehId][vehDbID], i, 0, itemName, metadata);
             return true;
         }

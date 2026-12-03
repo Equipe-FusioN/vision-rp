@@ -116,7 +116,7 @@ public VRP_Internal_OnStatusLoaded(playerid, sessionToken, characterId)
 	return 1;
 }
 
-hook VRP_OnCharacterSaveQueued(playerid, characterId)
+hook VRP_OnCharSaveQueue(playerid, characterId)
 {
 	if (!StatusDataLoaded[playerid]) return 1;
 

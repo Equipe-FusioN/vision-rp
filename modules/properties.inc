@@ -58,7 +58,7 @@ forward VRP_OnPropertyPurchaseResult(playerid, propId, bool:success);
 forward VRP_OnPropertySafeCashChanged(playerid, propId, amount, bool:deposit, bool:success);
 forward VRP_OnPropertyLockChanged(propId, bool:locked);
 forward VRP_OnPropertyStorageUpdated(propId);
-forward VRP_OnPropertyStorageMutationResult(propId, slot, bool:success);
+forward VRP_OnPropStorageMutationResult(propId, slot, bool:success);
 
 stock VRP_LoadAllProperties()
 {
@@ -213,20 +213,20 @@ stock bool:VRP_BuyProperty(playerid, propId)
 
 	new query[384];
 	mysql_format(VRP_GetDatabase(), query, sizeof(query),
-		"UPDATE `vrp_properties` AS p "
-		"INNER JOIN `vrp_characters` AS c ON c.`id` = %d "
-		"SET p.`owner_char_id` = c.`id`, c.`bank` = c.`bank` - p.`price` "
-		"WHERE p.`id` = %d AND p.`owner_char_id` = 0 AND c.`bank` >= p.`price`",
+		"UPDATE `vrp_properties` AS p \
+		INNER JOIN `vrp_characters` AS c ON c.`id` = %d \
+		SET p.`owner_char_id` = c.`id`, c.`bank` = c.`bank` - p.`price` \
+		WHERE p.`id` = %d AND p.`owner_char_id` = 0 AND c.`bank` >= p.`price`",
 		VRP_GetCharacterID(playerid), PropertyData[propId][propDbID]
 	);
-	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnPropertyBuyUpdated", "dddd",
+	mysql_tquery(VRP_GetDatabase(), query, "VRP_Intern_OnPropertyBuyUpdated", "dddd",
 		playerid, propId, VRP_GetPlayerSessionToken(playerid), VRP_GetCharacterID(playerid)
 	);
 	return true;
 }
 
-forward VRP_Internal_OnPropertyBuyUpdated(playerid, propId, sessionToken, characterId);
-public VRP_Internal_OnPropertyBuyUpdated(playerid, propId, sessionToken, characterId)
+forward VRP_Intern_OnPropertyBuyUpdated(playerid, propId, sessionToken, characterId);
+public VRP_Intern_OnPropertyBuyUpdated(playerid, propId, sessionToken, characterId)
 {
 	if (cache_affected_rows() <= 0)
 	{
@@ -238,19 +238,19 @@ public VRP_Internal_OnPropertyBuyUpdated(playerid, propId, sessionToken, charact
 
 	new query[192];
 	mysql_format(VRP_GetDatabase(), query, sizeof(query),
-		"SELECT p.`price`, c.`bank` FROM `vrp_properties` AS p "
-		"INNER JOIN `vrp_characters` AS c ON c.`id` = p.`owner_char_id` "
-		"WHERE p.`id` = %d AND p.`owner_char_id` = %d LIMIT 1",
+		"SELECT p.`price`, c.`bank` FROM `vrp_properties` AS p \
+		INNER JOIN `vrp_characters` AS c ON c.`id` = p.`owner_char_id` \
+		WHERE p.`id` = %d AND p.`owner_char_id` = %d LIMIT 1",
 		PropertyData[propId][propDbID], characterId
 	);
-	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnPropertyBuyFetched", "dddd",
+	mysql_tquery(VRP_GetDatabase(), query, "VRP_Intern_OnPropertyBuyFetch", "dddd",
 		playerid, propId, sessionToken, characterId
 	);
 	return 1;
 }
 
-forward VRP_Internal_OnPropertyBuyFetched(playerid, propId, sessionToken, characterId);
-public VRP_Internal_OnPropertyBuyFetched(playerid, propId, sessionToken, characterId)
+forward VRP_Intern_OnPropertyBuyFetch(playerid, propId, sessionToken, characterId);
+public VRP_Intern_OnPropertyBuyFetch(playerid, propId, sessionToken, characterId)
 {
 	if (cache_num_rows() == 0 || propId < 0 || propId >= VRP_MAX_PROPERTIES)
 	{
@@ -266,8 +266,7 @@ public VRP_Internal_OnPropertyBuyFetched(playerid, propId, sessionToken, charact
 
 	new query[256];
 	mysql_format(VRP_GetDatabase(), query, sizeof(query),
-		"INSERT INTO `vrp_bank_transactions` (`character_id`, `type`, `amount`, `description`) "
-		"VALUES (%d, 'debit', %d, 'Property Purchase')",
+		"INSERT INTO `vrp_bank_transactions` (`character_id`, `type`, `amount`, `description`) VALUES (%d, 'debit', %d, 'Property Purchase')",
 		characterId, price
 	);
 	mysql_tquery(VRP_GetDatabase(), query);
@@ -301,17 +300,7 @@ stock VRP_GetPropertySafeCash(propId)
 	return PropertyData[propId][propSafeCash];
 }
 
-stock bool:VRP_DepositPropertySafe(playerid, propId, amount)
-{
-	return VRP_Internal_ChangePropertySafeCash(playerid, propId, amount, true);
-}
-
-stock bool:VRP_WithdrawPropertySafe(playerid, propId, amount)
-{
-	return VRP_Internal_ChangePropertySafeCash(playerid, propId, amount, false);
-}
-
-static stock bool:VRP_Internal_ChangePropertySafeCash(playerid, propId, amount, bool:deposit)
+static stock bool:VRP_Intern_ChangePropSafeCash(playerid, propId, amount, bool:deposit)
 {
 	if (!VRP_IsEconomyLoaded(playerid) || !VRP_ArePropertiesLoaded()
 		|| !Iter_Contains(VRP_Properties, propId) || amount <= 0) return false;
@@ -323,32 +312,42 @@ static stock bool:VRP_Internal_ChangePropertySafeCash(playerid, propId, amount, 
 	if (deposit)
 	{
 		mysql_format(VRP_GetDatabase(), query, sizeof(query),
-			"UPDATE `vrp_properties` AS p "
-			"INNER JOIN `vrp_characters` AS c ON c.`id` = %d "
-			"SET p.`safe_cash` = p.`safe_cash` + %d, c.`cash` = c.`cash` - %d "
-			"WHERE p.`id` = %d AND p.`owner_char_id` = %d AND c.`cash` >= %d",
+			"UPDATE `vrp_properties` AS p \
+			INNER JOIN `vrp_characters` AS c ON c.`id` = %d \
+			SET p.`safe_cash` = p.`safe_cash` + %d, c.`cash` = c.`cash` - %d \
+			WHERE p.`id` = %d AND p.`owner_char_id` = %d AND c.`cash` >= %d",
 			characterId, amount, amount, PropertyData[propId][propDbID], characterId, amount
 		);
 	}
 	else
 	{
 		mysql_format(VRP_GetDatabase(), query, sizeof(query),
-			"UPDATE `vrp_properties` AS p "
-			"INNER JOIN `vrp_characters` AS c ON c.`id` = %d "
-			"SET p.`safe_cash` = p.`safe_cash` - %d, c.`cash` = c.`cash` + %d "
-			"WHERE p.`id` = %d AND p.`owner_char_id` = %d AND p.`safe_cash` >= %d",
+			"UPDATE `vrp_properties` AS p \
+			INNER JOIN `vrp_characters` AS c ON c.`id` = %d \
+			SET p.`safe_cash` = p.`safe_cash` - %d, c.`cash` = c.`cash` + %d \
+			WHERE p.`id` = %d AND p.`owner_char_id` = %d AND p.`safe_cash` >= %d",
 			characterId, amount, amount, PropertyData[propId][propDbID], characterId, amount
 		);
 	}
 
-	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnPropertySafeCashUpdated", "ddddddd",
+	mysql_tquery(VRP_GetDatabase(), query, "VRP_Intern_OnPropertSafeCashUpd", "ddddddd",
 		playerid, propId, VRP_GetPlayerSessionToken(playerid), characterId, amount, deposit, PropertyData[propId][propDbID]
 	);
 	return true;
 }
 
-forward VRP_Internal_OnPropertySafeCashUpdated(playerid, propId, sessionToken, characterId, amount, deposit, propertyDbId);
-public VRP_Internal_OnPropertySafeCashUpdated(playerid, propId, sessionToken, characterId, amount, deposit, propertyDbId)
+stock bool:VRP_DepositPropertySafe(playerid, propId, amount)
+{
+	return VRP_Intern_ChangePropSafeCash(playerid, propId, amount, true);
+}
+
+stock bool:VRP_WithdrawPropertySafe(playerid, propId, amount)
+{
+	return VRP_Intern_ChangePropSafeCash(playerid, propId, amount, false);
+}
+
+forward VRP_Intern_OnPropertSafeCashUpd(playerid, propId, sessionToken, characterId, amount, deposit, propertyDbId);
+public VRP_Intern_OnPropertSafeCashUpd(playerid, propId, sessionToken, characterId, amount, deposit, propertyDbId)
 {
 	if (cache_affected_rows() <= 0)
 	{
@@ -359,19 +358,19 @@ public VRP_Internal_OnPropertySafeCashUpdated(playerid, propId, sessionToken, ch
 
 	new query[192];
 	mysql_format(VRP_GetDatabase(), query, sizeof(query),
-		"SELECT p.`safe_cash`, c.`cash` FROM `vrp_properties` AS p "
-		"INNER JOIN `vrp_characters` AS c ON c.`id` = p.`owner_char_id` "
-		"WHERE p.`id` = %d AND p.`owner_char_id` = %d LIMIT 1",
+		"SELECT p.`safe_cash`, c.`cash` FROM `vrp_properties` AS p \
+		INNER JOIN `vrp_characters` AS c ON c.`id` = p.`owner_char_id` \
+		WHERE p.`id` = %d AND p.`owner_char_id` = %d LIMIT 1",
 		propertyDbId, characterId
 	);
-	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnPropertySafeCashFetched", "dddddddd",
+	mysql_tquery(VRP_GetDatabase(), query, "VRP_Intern_OnPropSafeCashFetch", "dddddddd",
 		playerid, propId, sessionToken, characterId, amount, deposit, propertyDbId, 1
 	);
 	return 1;
 }
 
-forward VRP_Internal_OnPropertySafeCashFetched(playerid, propId, sessionToken, characterId, amount, deposit, propertyDbId, success);
-public VRP_Internal_OnPropertySafeCashFetched(playerid, propId, sessionToken, characterId, amount, deposit, propertyDbId, success)
+forward VRP_Intern_OnPropSafeCashFetch(playerid, propId, sessionToken, characterId, amount, deposit, propertyDbId, success);
+public VRP_Intern_OnPropSafeCashFetch(playerid, propId, sessionToken, characterId, amount, deposit, propertyDbId, success)
 {
 	if (cache_num_rows() == 0) return 0;
 
@@ -422,7 +421,7 @@ stock bool:VRP_PutItemInPropertyStorage(playerid, propId, const itemName[], amou
 				"INSERT INTO `vrp_property_storage` (`property_id`, `slot`, `item_name`, `amount`, `metadata`) VALUES (%d, %d, '%e', %d, '%e')",
 				PropertyData[propId][propDbID], i, itemName, amount, metadata);
 			PropertyStorageMutationPending[propId] = true;
-			mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnPropertyStoragePutSaved", "dddss",
+			mysql_tquery(VRP_GetDatabase(), query, "VRP_Intern_OnPropStoragePutSave", "dddss",
 				PropertyData[propId][propDbID], i, amount, itemName, metadata);
 			return true;
 		}
@@ -430,15 +429,15 @@ stock bool:VRP_PutItemInPropertyStorage(playerid, propId, const itemName[], amou
 	return false;
 }
 
-forward VRP_Internal_OnPropertyStoragePutSaved(propertyDbId, slot, amount, const itemName[], const metadata[]);
-public VRP_Internal_OnPropertyStoragePutSaved(propertyDbId, slot, amount, const itemName[], const metadata[])
+forward VRP_Intern_OnPropStoragePutSave(propertyDbId, slot, amount, const itemName[], const metadata[]);
+public VRP_Intern_OnPropStoragePutSave(propertyDbId, slot, amount, const itemName[], const metadata[])
 {
 	new bool:success = (cache_affected_rows() > 0);
 	foreach (new i : VRP_Properties)
 	{
 		if (PropertyData[i][propDbID] != propertyDbId) continue;
 		PropertyStorageMutationPending[i] = false;
-		CallLocalFunction("VRP_OnPropertyStorageMutationResult", "ddd", i, slot, success);
+		CallLocalFunction("VRP_OnPropStorageMutationResult", "ddd", i, slot, success);
 		if (!success && slot >= 0 && slot < VRP_PROPERTY_STORAGE_SLOTS)
 			PropertyStorage[i][slot][pSlotUsed] = false;
 		if (success) CallLocalFunction("VRP_OnPropertyStorageUpdated", "d", i);
@@ -460,7 +459,7 @@ stock bool:VRP_TakeItemFromPropertyStorage(playerid, propId, slot, amount = 1)
 	new itemName[32], metadata[128], inventorySlot, bool:merge;
 	format(itemName, sizeof(itemName), "%s", PropertyStorage[propId][slot][pSlotItemName]);
 	format(metadata, sizeof(metadata), "%s", PropertyStorage[propId][slot][pSlotMetadata]);
-	if (!VRP_Internal_BeginExternalItemTransfer(playerid, itemName, amount, metadata, inventorySlot, merge))
+	if (!VRP_Intern_BeginExternItemTrans(playerid, itemName, amount, metadata, inventorySlot, merge))
 		return false;
 
 	PropertyStorageMutationPending[propId] = true;
@@ -468,14 +467,14 @@ stock bool:VRP_TakeItemFromPropertyStorage(playerid, propId, slot, amount = 1)
 	mysql_format(VRP_GetDatabase(), query, sizeof(query),
 		"CALL `vrp_take_property_item`(%d, %d, %d, %d, %d, %d)",
 		VRP_GetCharacterID(playerid), PropertyData[propId][propDbID], slot, amount, inventorySlot, merge);
-	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnPropertyItemTaken", "dddddddddss",
+	mysql_tquery(VRP_GetDatabase(), query, "VRP_Intern_OnPropertyItemTaken", "dddddddddss",
 		playerid, VRP_GetPlayerSessionToken(playerid), VRP_GetCharacterID(playerid),
 		propId, PropertyData[propId][propDbID], slot, amount, inventorySlot, merge, itemName, metadata);
 	return true;
 }
 
-forward VRP_Internal_OnPropertyItemTaken(playerid, sessionToken, characterId, propId, propertyDbId, propertySlot, amount, inventorySlot, bool:merge, const itemName[], const metadata[]);
-public VRP_Internal_OnPropertyItemTaken(playerid, sessionToken, characterId, propId, propertyDbId, propertySlot, amount, inventorySlot, bool:merge, const itemName[], const metadata[])
+forward VRP_Intern_OnPropertyItemTakenn(playerid, sessionToken, characterId, propId, propertyDbId, propertySlot, amount, inventorySlot, bool:merge, const itemName[], const metadata[]);
+public VRP_Intern_OnPropertyItemTakenn(playerid, sessionToken, characterId, propId, propertyDbId, propertySlot, amount, inventorySlot, bool:merge, const itemName[], const metadata[])
 {
 	new successValue;
 	new bool:success = (cache_errno() == 0 && cache_num_rows() > 0);
@@ -497,13 +496,13 @@ public VRP_Internal_OnPropertyItemTaken(playerid, sessionToken, characterId, pro
 				PropertyStorage[propId][propertySlot][pSlotUsed] = false;
 			CallLocalFunction("VRP_OnPropertyStorageUpdated", "d", propId);
 		}
-		CallLocalFunction("VRP_OnPropertyStorageMutationResult", "ddd", propId, propertySlot, success);
+		CallLocalFunction("VRP_OnPropStorageMutationResult", "ddd", propId, propertySlot, success);
 	}
 
 	if (VRP_IsPlayerSessionValid(playerid, sessionToken)
 		&& VRP_IsCharacterLoaded(playerid) && VRP_GetCharacterID(playerid) == characterId)
 	{
-		VRP_Internal_FinishExternalItemTransfer(playerid, inventorySlot, itemName, amount, metadata, merge, success);
+		VRP_Intern_FinishExtItemTransf(playerid, inventorySlot, itemName, amount, metadata, merge, success);
 	}
 	return success;
 }

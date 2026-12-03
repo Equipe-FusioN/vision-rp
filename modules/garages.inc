@@ -138,13 +138,13 @@ stock VRP_ImpoundVehicle(vehDbId, officerCharId, fineAmount, const reason[] = "T
 		"UPDATE `vrp_vehicles` SET `is_impounded` = 1, `impound_fine` = %d WHERE `id` = %d AND `is_impounded` = 0",
 		fineAmount, vehDbId
 	);
-	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnVehicleImpoundUpdated", "ddds",
+	mysql_tquery(VRP_GetDatabase(), query, "VRP_Intern_OnVehImpoundUpdate", "ddds",
 		vehDbId, officerCharId, fineAmount, reason);
 	return 1;
 }
 
-forward VRP_Internal_OnVehicleImpoundUpdated(vehDbId, officerCharId, fineAmount, const reason[]);
-public VRP_Internal_OnVehicleImpoundUpdated(vehDbId, officerCharId, fineAmount, const reason[])
+forward VRP_Intern_OnVehImpoundUpdate(vehDbId, officerCharId, fineAmount, const reason[]);
+public VRP_Intern_OnVehImpoundUpdate(vehDbId, officerCharId, fineAmount, const reason[])
 {
 	new bool:success = (cache_affected_rows() > 0);
 	if (success)
@@ -161,11 +161,11 @@ stock bool:VRP_ReleaseImpoundedVehicle(playerid, vehDbId, fineAmount)
 
 	new query[384];
 	mysql_format(VRP_GetDatabase(), query, sizeof(query),
-		"UPDATE `vrp_vehicles` AS v "
-		"INNER JOIN `vrp_characters` AS c ON c.`id` = v.`owner_char_id` "
-		"SET v.`is_impounded` = 0, v.`impound_fine` = 0, c.`bank` = c.`bank` - %d "
-		"WHERE v.`id` = %d AND v.`owner_char_id` = %d AND v.`is_impounded` = 1 "
-		"AND v.`impound_fine` = %d AND c.`bank` >= %d",
+		"UPDATE `vrp_vehicles` AS v \
+		INNER JOIN `vrp_characters` AS c ON c.`id` = v.`owner_char_id` \
+		SET v.`is_impounded` = 0, v.`impound_fine` = 0, c.`bank` = c.`bank` - %d \
+		WHERE v.`id` = %d AND v.`owner_char_id` = %d AND v.`is_impounded` = 1 \
+		AND v.`impound_fine` = %d AND c.`bank` >= %d",
 		fineAmount, vehDbId, VRP_GetCharacterID(playerid), fineAmount, fineAmount
 	);
 	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnVehicleReleased", "ddddd",
@@ -188,8 +188,7 @@ public VRP_Internal_OnVehicleReleased(playerid, vehDbId, sessionToken, character
 	{
 		new logQuery[256];
 		mysql_format(VRP_GetDatabase(), logQuery, sizeof(logQuery),
-			"INSERT INTO `vrp_bank_transactions` (`character_id`, `type`, `amount`, `description`) "
-			"VALUES (%d, 'debit', %d, 'Vehicle Impound Release')",
+			"INSERT INTO `vrp_bank_transactions` (`character_id`, `type`, `amount`, `description`) VALUES (%d, 'debit', %d, 'Vehicle Impound Release')",
 			characterId, fineAmount
 		);
 		mysql_tquery(VRP_GetDatabase(), logQuery);

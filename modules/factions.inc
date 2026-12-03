@@ -101,14 +101,14 @@ stock bool:VRP_SetPlayerFaction(playerid, factionId, rank = 0)
 		"UPDATE `vrp_characters` SET `faction_id` = %d, `faction_rank` = %d WHERE `id` = %d",
 		factionId, rank, VRP_GetCharacterID(playerid)
 	);
-	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnPlayerFactionChanged", "dddddddd",
+	mysql_tquery(VRP_GetDatabase(), query, "VRP_Intern_OnPlayerGroupChange", "dddddddd",
 		playerid, VRP_GetPlayerSessionToken(playerid), VRP_GetCharacterID(playerid),
 		oldFaction, oldRank, oldDuty, factionId, rank);
 	return true;
 }
 
-forward VRP_Internal_OnPlayerFactionChanged(playerid, sessionToken, characterId, oldFaction, oldRank, bool:oldDuty, newFaction, newRank);
-public VRP_Internal_OnPlayerFactionChanged(playerid, sessionToken, characterId, oldFaction, oldRank, bool:oldDuty, newFaction, newRank)
+forward VRP_Intern_OnPlayerGroupChange(playerid, sessionToken, characterId, oldFaction, oldRank, bool:oldDuty, newFaction, newRank);
+public VRP_Intern_OnPlayerGroupChange(playerid, sessionToken, characterId, oldFaction, oldRank, bool:oldDuty, newFaction, newRank)
 {
 	new bool:success = (cache_errno() == 0);
 	if (VRP_IsPlayerSessionValid(playerid, sessionToken)

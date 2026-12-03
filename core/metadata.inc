@@ -126,8 +126,8 @@ public VRP_Internal_OnMetaSaved(playerid, sessionToken, characterId, slot, bool:
 			else
 			{
 				CharacterMetadata[playerid][slot][metaUsed] = false;
-				CharacterMetadata[playerid][slot][metaKey][0] = '\\0';
-				CharacterMetadata[playerid][slot][metaValue][0] = '\\0';
+				CharacterMetadata[playerid][slot][metaKey][0] = '\0';
+				CharacterMetadata[playerid][slot][metaValue][0] = '\0';
 			}
 		}
 		CallLocalFunction("VRP_OnMetadataMutationResult", "dsb", playerid, key, success);

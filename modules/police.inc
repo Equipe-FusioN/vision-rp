@@ -172,12 +172,12 @@ ptask VRP_PoliceJailTick[1000](playerid)
 	mysql_format(VRP_GetDatabase(), query, sizeof(query),
 		"UPDATE `vrp_characters` SET `jail_time_sec` = 0 WHERE `id` = %d",
 		VRP_GetCharacterID(playerid));
-	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnJailReleasedSaved", "ddd",
+	mysql_tquery(VRP_GetDatabase(), query, "VRP_Intern_OnJailReleasedSaved", "ddd",
 		playerid, VRP_GetPlayerSessionToken(playerid), VRP_GetCharacterID(playerid));
 }
 
-forward VRP_Internal_OnJailReleasedSaved(playerid, sessionToken, characterId);
-public VRP_Internal_OnJailReleasedSaved(playerid, sessionToken, characterId)
+forward VRP_Intern_OnJailReleasedSaved(playerid, sessionToken, characterId);
+public VRP_Intern_OnJailReleasedSaved(playerid, sessionToken, characterId)
 {
 	new bool:success = (cache_errno() == 0);
 	if (!VRP_IsPlayerSessionValid(playerid, sessionToken) || !VRP_IsCharacterLoaded(playerid)
@@ -199,12 +199,12 @@ stock VRP_AddCriminalRecord(targetCharId, officerCharId, const offense[], fineAm
 	mysql_format(VRP_GetDatabase(), query, sizeof(query),
 		"INSERT INTO `vrp_criminal_records` (`character_id`, `officer_char_id`, `offense`, `fine_amount`, `jail_seconds`) VALUES (%d, %d, '%e', %d, %d)",
 		targetCharId, officerCharId, offense, fineAmount, jailSeconds);
-	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnCriminalRecordSaved", "ddsdd", targetCharId, officerCharId, offense, fineAmount, jailSeconds);
+	mysql_tquery(VRP_GetDatabase(), query, "VRP_Intern_OnCriminalRecordSave", "ddsdd", targetCharId, officerCharId, offense, fineAmount, jailSeconds);
 	return 1;
 }
 
-forward VRP_Internal_OnCriminalRecordSaved(targetCharId, officerCharId, const offense[], fineAmount, jailSeconds);
-public VRP_Internal_OnCriminalRecordSaved(targetCharId, officerCharId, const offense[], fineAmount, jailSeconds)
+forward VRP_Intern_OnCriminalRecordSave(targetCharId, officerCharId, const offense[], fineAmount, jailSeconds);
+public VRP_Intern_OnCriminalRecordSave(targetCharId, officerCharId, const offense[], fineAmount, jailSeconds)
 {
 	new bool:success = (cache_errno() == 0 && cache_affected_rows() > 0);
 	if (success)
@@ -273,14 +273,14 @@ hook OnPlayerDisconnect(playerid, reason)
 		mysql_format(VRP_GetDatabase(), query, sizeof(query),
 			"UPDATE `vrp_characters` SET `jail_time_sec` = %d WHERE `id` = %d",
 			PlayerPrisonTimeSec[playerid], VRP_GetCharacterID(playerid));
-		mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnJailDisconnectSaved", "dd",
+		mysql_tquery(VRP_GetDatabase(), query, "VRP_Intern_OnJailDisconnectSave", "dd",
 			VRP_GetCharacterID(playerid), PlayerPrisonTimeSec[playerid]);
 	}
 	return 1;
 }
 
-forward VRP_Internal_OnJailDisconnectSaved(characterId, seconds);
-public VRP_Internal_OnJailDisconnectSaved(characterId, seconds)
+forward VRP_Intern_OnJailDisconnectSave(characterId, seconds);
+public VRP_Intern_OnJailDisconnectSave(characterId, seconds)
 {
 	#pragma unused characterId
 	#pragma unused seconds

@@ -60,7 +60,7 @@ stock bool:VRP_AddRecipeIngredient(recipeId, const itemName[], amount = 1)
 	return true;
 }
 
-static stock bool:VRP_Internal_HasRecipeIngredients(playerid, recipeId)
+static stock bool:VRP_Intern_HasRecipeIngredient(playerid, recipeId)
 {
 	for (new i = 0; i < CraftRecipes[recipeId][recIngredientCount]; i++)
 	{
@@ -86,7 +86,7 @@ static stock bool:VRP_Internal_HasRecipeIngredients(playerid, recipeId)
 	return true;
 }
 
-static stock bool:VRP_Internal_ConsumeRecipeIngredients(playerid, recipeId)
+static stock bool:VRP_Internal_ConsumeRecipe(playerid, recipeId)
 {
 	for (new i = 0; i < CraftRecipes[recipeId][recIngredientCount]; i++)
 	{
@@ -129,7 +129,7 @@ stock bool:VRP_CanPlayerCraft(playerid, recipeId)
 	if (!VRP_IsCharacterLoaded(playerid) || !VRP_IsInventoryLoaded(playerid)) return false;
 	if (recipeId < 0 || recipeId >= VRP_MAX_CRAFT_RECIPES || !CraftRecipes[recipeId][recExists]) return false;
 	if (PlayerCrafting[playerid]) return false;
-	return VRP_Internal_HasRecipeIngredients(playerid, recipeId);
+	return VRP_Intern_HasRecipeIngredient(playerid, recipeId);
 }
 
 stock bool:VRP_StartCrafting(playerid, recipeId)
@@ -154,14 +154,14 @@ public VRP_Internal_FinishCraft(playerid, recipeId, sessionToken)
 		|| !PlayerCrafting[playerid]) return 0;
 
 	if (recipeId < 0 || recipeId >= VRP_MAX_CRAFT_RECIPES || !CraftRecipes[recipeId][recExists]
-		|| !VRP_Internal_HasRecipeIngredients(playerid, recipeId))
+		|| !VRP_Intern_HasRecipeIngredient(playerid, recipeId))
 	{
 		PlayerCrafting[playerid] = false;
 		CallLocalFunction("VRP_OnCraftCancelled", "dd", playerid, recipeId);
 		return 0;
 	}
 
-	if (!VRP_Internal_ConsumeRecipeIngredients(playerid, recipeId))
+	if (!VRP_Internal_ConsumeRecipe(playerid, recipeId))
 	{
 		PlayerCrafting[playerid] = false;
 		CallLocalFunction("VRP_OnCraftCancelled", "dd", playerid, recipeId);
