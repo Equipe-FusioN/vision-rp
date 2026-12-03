@@ -342,3 +342,63 @@ public VRP_OnShopItemPurchaseResult(playerid, shopId, const itemName[], amount, 
 {
 	return 1;
 }
+
+// Callbacks adicionais das operacoes assincronas e persistencia.
+public VRP_OnCharacterCreated(playerid, characterId) { return 1; }
+public VRP_OnCharacterCreationFailed(playerid) { return 1; }
+public VRP_OnCharacterNotFound(playerid) { return 1; }
+public VRP_OnCharacterSaved(playerid, characterId) { return 1; }
+public VRP_OnCharacterSaveResult(playerid, characterId, bool:success) { return 1; }
+public VRP_OnCharSaveQueue(playerid, characterId) { return 1; }
+
+public VRP_OnMetadataMutationResult(playerid, const key[], bool:success) { return 1; }
+public VRP_OnStatusSaved(playerid, characterId, bool:success) { return 1; }
+public VRP_OnStatusUpdated(playerid, Float:hunger, Float:thirst, Float:stress) { return 1; }
+public VRP_OnStatusCritical(playerid, const statusType[]) { return 1; }
+
+public VRP_OnInventoryUpdated(playerid) { return 1; }
+public VRP_OnInventoryMutationResult(playerid, characterId, slot, bool:success) { return 1; }
+
+public VRP_OnPlayerFactionChanged(playerid, factionId, rank) { return 1; }
+public VRP_OnPlayerFactionChangeResult(playerid, factionId, rank, bool:success) { return 1; }
+public VRP_OnPlayerDutyChanged(playerid, bool:onDuty) { return 1; }
+public VRP_OnPlayerPaycheckReceived(playerid, amount) { return 1; }
+
+public VRP_OnPlayerJobChanged(playerid, newJobId, oldJobId) { return 1; }
+public VRP_OnPlayerJobChangeResult(playerid, newJobId, oldJobId, bool:success) { return 1; }
+public VRP_OnJobShiftStarted(playerid, jobId) { return 1; }
+public VRP_OnJobShiftEnded(playerid, jobId, totalDeliveries) { return 1; }
+public VRP_OnJobStepUpdated(playerid, jobId, currentStep, totalSteps) { return 1; }
+public VRP_OnJobTaskCompleted(playerid, jobId, payout, xpGained, bool:leveledUp) { return 1; }
+public VRP_OnJobTaskResult(playerid, jobId, payout, bool:success) { return 1; }
+
+public VRP_OnPropertyStorageLoaded(propId) { return 1; }
+public VRP_OnPropertiesLoaded(count) { return 1; }
+public VRP_OnPropertyPurchased(playerid, propId) { return 1; }
+public VRP_OnPropertyPurchaseResult(playerid, propId, bool:success) { return 1; }
+public VRP_OnPropertyLockChanged(propId, bool:locked) { return 1; }
+public VRP_OnPropertyStorageUpdated(propId) { return 1; }
+public VRP_OnPropStorageMutationResult(propId, slot, bool:success) { return 1; }
+
+public VRP_OnVehiclePurchased(playerid, vehDbId, const plate[]) { return 1; }
+public VRP_OnVehicleSpawned(vrpVehId, gameVehId) { return 1; }
+public VRP_OnVehicleDespawned(vrpVehId) { return 1; }
+public VRP_OnVehicleSaveResult(vrpVehId, bool:success) { return 1; }
+public VRP_OnVehTrunkMutationResult(vrpVehId, slot, bool:success) { return 1; }
+public VRP_OnVehicleLockChanged(vrpVehId, bool:locked) { return 1; }
+public VRP_OnVehicleFuelUpdated(vrpVehId, gameVehId, Float:fuel) { return 1; }
+
+public VRP_OnPlayerPoliceJailLoaded(playerid, characterId) { return 1; }
+public VRP_OnPlayerCuffChanged(playerid, officerid, bool:cuffed) { return 1; }
+public VRP_OnPlayerJailed(playerid, officerid, seconds, const reason[]) { return 1; }
+public VRP_OnPlayerReleasedFromJail(playerid) { return 1; }
+public VRP_OnCriminalRecordAdded(targetCharId, officerCharId, const offense[], fineAmount, jailSeconds) { return 1; }
+public VRP_OnPlayerJailMutationResult(playerid, characterId, seconds, bool:success) { return 1; }
+public VRP_OnCriminalRecordAddResult(targetCharId, bool:success) { return 1; }
+
+public VRP_OnPhoneSMSReceived(playerid, const senderNumber[], const message[]) { return 1; }
+public VRP_OnPhoneIncomingCall(targetPlayer, callerPlayer, const callerNumber[]) { return 1; }
+public VRP_OnPhoneCallAnswered(playerid, otherPlayer) { return 1; }
+public VRP_OnPhoneCallEnded(playerid, otherPlayer) { return 1; }
+public VRP_OnPhoneContactSaved(playerid, bool:success) { return 1; }
+public VRP_OnPhoneSMSStored(playerid, bool:success) { return 1; }
