@@ -62,7 +62,7 @@ ptask VRP_PoliceEscortTask[500](playerid)
 	GetPlayerPos(officer, x, y, z);
 	GetPlayerFacingAngle(officer, a);
 
-	// Mantém o detido logo atrás do policial
+	// MantÃ©m o detido logo atrÃ¡s do policial
 	x -= (1.2 * floatsin(-a, degrees));
 	y -= (1.2 * floatcos(-a, degrees));
 
@@ -71,7 +71,7 @@ ptask VRP_PoliceEscortTask[500](playerid)
 	SetPlayerPos(playerid, x, y, z);
 }
 
-// Prisão Policial (Penitenciária)
+// PrisÃ£o Policial (PenitenciÃ¡ria)
 stock VRP_GetPlayerJailTime(playerid) return PlayerPrisonTimeSec[playerid];
 
 stock bool:VRP_JailPlayer(playerid, seconds, officerid = INVALID_PLAYER_ID, const reason[] = "Crime")
@@ -145,14 +145,17 @@ hook VRP_OnCharacterLoaded(playerid, characterId)
 		"SELECT `jail_time_sec` FROM `vrp_characters` WHERE `id` = %d LIMIT 1",
 		characterId
 	);
-	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnJailLoad", "d", playerid);
+	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnJailLoad", "ddd", playerid, VRP_GetPlayerSessionToken(playerid), characterId);
 	return 1;
 }
 
-forward VRP_Internal_OnJailLoad(playerid);
-public VRP_Internal_OnJailLoad(playerid)
+forward VRP_Internal_OnJailLoad(playerid, sessionToken, characterId);
+public VRP_Internal_OnJailLoad(playerid, sessionToken, characterId)
 {
-	if (!IsPlayerConnected(playerid) || cache_num_rows() == 0) return 0;
+	if (!VRP_IsPlayerSessionValid(playerid, sessionToken)
+		|| !VRP_IsCharacterLoaded(playerid)
+		|| VRP_GetCharacterID(playerid) != characterId
+		|| cache_num_rows() == 0) return 0;
 	cache_get_value_name_int(0, "jail_time_sec", PlayerPrisonTimeSec[playerid]);
 
 	if (PlayerPrisonTimeSec[playerid] > 0)
