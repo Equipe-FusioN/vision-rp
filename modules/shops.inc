@@ -198,25 +198,34 @@ static stock VRP_Internal_RefundShopPurchase(characterId, totalPrice, bool:useBa
 	else
 		mysql_format(VRP_GetDatabase(), query, sizeof(query),
 			"UPDATE vrp_characters SET cash = cash + %d WHERE id = %d", totalPrice, characterId);
-	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnShopPurchaseRefunded", "dddddds",
-		playerid, sessionToken, shopId, amount, totalPrice, useBank, itemName);
+	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnShopPurchaseRefunded", "ddddddds",
+		playerid, sessionToken, characterId, shopId, amount, totalPrice, useBank, itemName);
 	return 1;
 }
 
-forward VRP_Internal_OnShopPurchaseRefunded(playerid, sessionToken, shopId, amount, totalPrice, bool:useBank, const itemName[]);
-public VRP_Internal_OnShopPurchaseRefunded(playerid, sessionToken, shopId, amount, totalPrice, bool:useBank, const itemName[])
+forward VRP_Internal_OnShopPurchaseRefunded(playerid, sessionToken, characterId, shopId, amount, totalPrice, bool:useBank, const itemName[]);
+public VRP_Internal_OnShopPurchaseRefunded(playerid, sessionToken, characterId, shopId, amount, totalPrice, bool:useBank, const itemName[])
 {
 	new bool:refunded = (cache_affected_rows() > 0);
+	if (refunded && useBank)
+	{
+		new logQuery[256];
+		mysql_format(VRP_GetDatabase(), logQuery, sizeof(logQuery),
+			"INSERT INTO vrp_bank_transactions (character_id, type, amount, description) VALUES (%d, 'credit', %d, 'Shop Purchase Refund')",
+			characterId, totalPrice);
+		mysql_tquery(VRP_GetDatabase(), logQuery);
+	}
+	if (refunded && VRP_IsCharacterLoaded(playerid)
+		&& VRP_GetCharacterID(playerid) == characterId && VRP_IsEconomyLoaded(playerid))
+	{
+		if (useBank)
+			VRP_ApplyBankBalanceUpdate(playerid, VRP_GetBank(playerid) + totalPrice, "Shop Purchase Refund");
+		else
+			VRP_ApplyCashBalanceUpdate(playerid, VRP_GetCash(playerid) + totalPrice, "Shop Purchase Refund");
+	}
 	if (VRP_IsPlayerSessionValid(playerid, sessionToken))
 	{
 		ShopPurchasePending[playerid] = false;
-		if (refunded && VRP_IsEconomyLoaded(playerid))
-		{
-			if (useBank)
-				VRP_ApplyBankBalanceUpdate(playerid, VRP_GetBank(playerid) + totalPrice, "Shop Purchase Refund");
-			else
-				VRP_ApplyCashBalanceUpdate(playerid, VRP_GetCash(playerid) + totalPrice, "Shop Purchase Refund");
-		}
 		CallLocalFunction("VRP_OnShopItemPurchaseResult", "ddsddd", playerid, shopId, itemName, amount, totalPrice, 0);
 	}
 	return refunded;
