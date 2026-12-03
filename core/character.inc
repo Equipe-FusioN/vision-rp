@@ -73,10 +73,10 @@ stock VRP_GetCharacterLastPos(playerid, &Float:x, &Float:y, &Float:z, &Float:a, 
 stock VRP_CreateCharacter(playerid, skin, Float:x, Float:y, Float:z, Float:a = 0.0)
 {
 	if (!VRP_IsAccountLogged(playerid) || VRP_IsCharacterLoaded(playerid)
-		|| CharacterData[playerid][charPending]) return 0;
+		|| CharacterData[playerid][charPending] || skin < 0 || skin > 311) return 0;
 
 	new username[MAX_PLAYER_NAME];
-	if (!VRP_GetAccountUsername(playerid, username, sizeof(username))) return 0;
+	if (!VRP_GetAccountUsername(playerid, username, sizeof(username)) || !strlen(username)) return 0;
 
 	CharacterData[playerid][charPending] = true;
 
