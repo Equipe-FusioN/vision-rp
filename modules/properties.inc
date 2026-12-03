@@ -447,16 +447,65 @@ public VRP_Internal_OnPropertyStoragePutSaved(propertyDbId, slot, amount, const 
 	return success;
 }
 
-// A retirada permanece bloqueada até existir uma operação SQL realmente atômica
-// entre vrp_property_storage e vrp_character_inventory. Conceder o item e atualizar
-// o baú em queries separadas permite duplicação/perda em caso de falha ou crash.
+// Retira itens em uma transação InnoDB: baú e inventário são alterados juntos.
 stock bool:VRP_TakeItemFromPropertyStorage(playerid, propId, slot, amount = 1)
 {
-	#pragma unused playerid
-	#pragma unused propId
-	#pragma unused slot
-	#pragma unused amount
-	return false;
+	if (!VRP_IsCharacterLoaded(playerid) || !VRP_IsPropertyStorageLoaded(propId)
+		|| PropertyStorageMutationPending[propId] || amount <= 0
+		|| slot < 0 || slot >= VRP_PROPERTY_STORAGE_SLOTS
+		|| !PropertyStorage[propId][slot][pSlotUsed]
+		|| PropertyStorage[propId][slot][pSlotAmount] < amount) return false;
+	if (PropertyData[propId][propOwnerCharID] != VRP_GetCharacterID(playerid)) return false;
+
+	new itemName[32], metadata[128], inventorySlot, bool:merge;
+	format(itemName, sizeof(itemName), "%s", PropertyStorage[propId][slot][pSlotItemName]);
+	format(metadata, sizeof(metadata), "%s", PropertyStorage[propId][slot][pSlotMetadata]);
+	if (!VRP_Internal_BeginExternalItemTransfer(playerid, itemName, amount, metadata, inventorySlot, merge))
+		return false;
+
+	PropertyStorageMutationPending[propId] = true;
+	new query[256];
+	mysql_format(VRP_GetDatabase(), query, sizeof(query),
+		"CALL \`vrp_take_property_item\`(%d, %d, %d, %d, %d, %d)",
+		VRP_GetCharacterID(playerid), PropertyData[propId][propDbID], slot, amount, inventorySlot, merge);
+	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnPropertyItemTaken", "dddddddddss",
+		playerid, VRP_GetPlayerSessionToken(playerid), VRP_GetCharacterID(playerid),
+		propId, PropertyData[propId][propDbID], slot, amount, inventorySlot, merge, itemName, metadata);
+	return true;
+}
+
+forward VRP_Internal_OnPropertyItemTaken(playerid, sessionToken, characterId, propId, propertyDbId, propertySlot, amount, inventorySlot, bool:merge, const itemName[], const metadata[]);
+public VRP_Internal_OnPropertyItemTaken(playerid, sessionToken, characterId, propId, propertyDbId, propertySlot, amount, inventorySlot, bool:merge, const itemName[], const metadata[])
+{
+	new successValue;
+	new bool:success = (cache_errno() == 0 && cache_num_rows() > 0);
+	if (success)
+	{
+		cache_get_value_name_int(0, "success", successValue);
+		success = (successValue == 1);
+	}
+
+	if (propId >= 0 && propId < VRP_MAX_PROPERTIES
+		&& Iter_Contains(VRP_Properties, propId)
+		&& PropertyData[propId][propDbID] == propertyDbId)
+	{
+		PropertyStorageMutationPending[propId] = false;
+		if (success && propertySlot >= 0 && propertySlot < VRP_PROPERTY_STORAGE_SLOTS)
+		{
+			PropertyStorage[propId][propertySlot][pSlotAmount] -= amount;
+			if (PropertyStorage[propId][propertySlot][pSlotAmount] <= 0)
+				PropertyStorage[propId][propertySlot][pSlotUsed] = false;
+			CallLocalFunction("VRP_OnPropertyStorageUpdated", "d", propId);
+		}
+		CallLocalFunction("VRP_OnPropertyStorageMutationResult", "ddd", propId, propertySlot, success);
+	}
+
+	if (VRP_IsPlayerSessionValid(playerid, sessionToken)
+		&& VRP_IsCharacterLoaded(playerid) && VRP_GetCharacterID(playerid) == characterId)
+	{
+		VRP_Internal_FinishExternalItemTransfer(playerid, inventorySlot, itemName, amount, metadata, merge, success);
+	}
+	return success;
 }
 
 stock bool:VRP_GetPropertyStorageSlot(propId, slot, itemName[], len = sizeof(itemName), &amount = 0, metadata[] = "", metaLen = 128)
