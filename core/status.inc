@@ -17,6 +17,12 @@ static bool:StatusDataLoaded[MAX_PLAYERS];
 
 // Callbacks Headless
 forward VRP_OnStatusUpdated(playerid, Float:hunger, Float:thirst, Float:stress);
+forward VRP_OnStatusLoaded(playerid, characterId);
+
+stock bool:VRP_IsStatusLoaded(playerid)
+{
+	return (VRP_IsCharacterLoaded(playerid) && StatusDataLoaded[playerid]);
+}
 forward VRP_OnStatusCritical(playerid, const statusType[]); // "hunger", "thirst" ou "stress"
 
 static stock Float:VRP_Internal_FloatClamp(Float:value, Float:minVal, Float:maxVal)
@@ -88,6 +94,7 @@ public VRP_Internal_OnStatusLoaded(playerid, sessionToken, characterId)
 	cache_get_value_name_float(0, "thirst", StatusData[playerid][statThirst]);
 	cache_get_value_name_float(0, "stress", StatusData[playerid][statStress]);
 	StatusDataLoaded[playerid] = true;
+	CallLocalFunction("VRP_OnStatusLoaded", "dd", playerid, characterId);
 
 	CallLocalFunction("VRP_OnStatusUpdated", "dfff", playerid, StatusData[playerid][statHunger], StatusData[playerid][statThirst], StatusData[playerid][statStress]);
 	return 1;
