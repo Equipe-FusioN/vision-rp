@@ -44,11 +44,14 @@ stock VRP_RegisterRobberyPoint(const name[], Float:x, Float:y, Float:z, cooldown
 
 stock bool:VRP_StartRobbery(playerid, robberyId, durationMs = 30000)
 {
+	if (!VRP_IsCharacterLoaded(playerid)) return false;
 	if (robberyId < 0 || robberyId >= VRP_MAX_ROBBERY_POINTS || !RobberyPoints[robberyId][robExists]) return false;
 	if (RobberyPoints[robberyId][robInProgress] || gettime() < RobberyPoints[robberyId][robNextAvailableTime]) return false;
 
 	RobberyPoints[robberyId][robInProgress] = true;
-	SetTimerEx("VRP_Internal_FinishRobbery", durationMs, false, "dd", playerid, robberyId);
+	SetTimerEx("VRP_Internal_FinishRobbery", durationMs, false, "ddd",
+		playerid, robberyId, VRP_GetPlayerSessionToken(playerid)
+	);
 
 	CallLocalFunction("VRP_OnRobberyStarted", "ddsfff", playerid, robberyId, RobberyPoints[robberyId][robName],
 		RobberyPoints[robberyId][robX], RobberyPoints[robberyId][robY], RobberyPoints[robberyId][robZ]
@@ -56,32 +59,39 @@ stock bool:VRP_StartRobbery(playerid, robberyId, durationMs = 30000)
 	return true;
 }
 
-forward VRP_Internal_FinishRobbery(playerid, robberyId);
-public VRP_Internal_FinishRobbery(playerid, robberyId)
+forward VRP_Internal_FinishRobbery(playerid, robberyId, sessionToken);
+public VRP_Internal_FinishRobbery(playerid, robberyId, sessionToken)
 {
 	RobberyPoints[robberyId][robInProgress] = false;
 	RobberyPoints[robberyId][robNextAvailableTime] = gettime() + RobberyPoints[robberyId][robCooldownSec];
 
-	if (IsPlayerConnected(playerid))
+	if (VRP_IsPlayerSessionValid(playerid, sessionToken)
+		&& VRP_IsCharacterLoaded(playerid))
 	{
 		CallLocalFunction("VRP_OnRobberyCompleted", "dds", playerid, robberyId, RobberyPoints[robberyId][robName]);
 	}
 	return 1;
 }
 
-// Desmanche de Veículo
+// Desmanche de VeÃ­culo
 stock bool:VRP_StartVehicleChop(playerid, gameVehId, durationMs = 20000)
 {
 	if (!VRP_IsCharacterLoaded(playerid) || !IsValidVehicle(gameVehId)) return false;
 
-	SetTimerEx("VRP_Internal_FinishChop", durationMs, false, "ddd", playerid, gameVehId, GetVehicleModel(gameVehId));
+	SetTimerEx("VRP_Internal_FinishChop", durationMs, false, "ddddd",
+		playerid, gameVehId, GetVehicleModel(gameVehId),
+		VRP_GetPlayerSessionToken(playerid), VRP_GetCharacterID(playerid)
+	);
 	return true;
 }
 
-forward VRP_Internal_FinishChop(playerid, gameVehId, model);
-public VRP_Internal_FinishChop(playerid, gameVehId, model)
+forward VRP_Internal_FinishChop(playerid, gameVehId, model, sessionToken, characterId);
+public VRP_Internal_FinishChop(playerid, gameVehId, model, sessionToken, characterId)
 {
-	if (!IsPlayerConnected(playerid) || !IsValidVehicle(gameVehId)) return 0;
+	if (!VRP_IsPlayerSessionValid(playerid, sessionToken)
+		|| !VRP_IsCharacterLoaded(playerid)
+		|| VRP_GetCharacterID(playerid) != characterId
+		|| !IsValidVehicle(gameVehId)) return 0;
 
 	new vrpVehId = VRP_GetVehicleSlotByGameID(gameVehId);
 	if (vrpVehId != -1)
