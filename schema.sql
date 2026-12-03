@@ -346,3 +346,79 @@ proc: BEGIN
   SELECT 1 AS success;
 END$$
 DELIMITER ;
+
+DROP PROCEDURE IF EXISTS `vrp_take_property_item`;
+DELIMITER $$
+CREATE PROCEDURE `vrp_take_property_item`(
+  IN p_character_id INT UNSIGNED,
+  IN p_property_id INT UNSIGNED,
+  IN p_property_slot TINYINT UNSIGNED,
+  IN p_amount INT UNSIGNED,
+  IN p_inventory_slot TINYINT UNSIGNED,
+  IN p_merge TINYINT UNSIGNED
+)
+proc: BEGIN
+  DECLARE v_found TINYINT DEFAULT 1;
+  DECLARE v_storage_item VARCHAR(32) DEFAULT '';
+  DECLARE v_storage_amount INT UNSIGNED DEFAULT 0;
+  DECLARE v_storage_metadata VARCHAR(128) DEFAULT '';
+  DECLARE v_inventory_item VARCHAR(32) DEFAULT '';
+  DECLARE v_inventory_amount INT UNSIGNED DEFAULT 0;
+  DECLARE v_inventory_metadata VARCHAR(128) DEFAULT '';
+  DECLARE EXIT HANDLER FOR SQLEXCEPTION
+  BEGIN
+    ROLLBACK;
+    SELECT 0 AS success;
+  END;
+  DECLARE CONTINUE HANDLER FOR NOT FOUND SET v_found = 0;
+
+  START TRANSACTION;
+
+  SELECT `item_name`, `amount`, `metadata`
+    INTO v_storage_item, v_storage_amount, v_storage_metadata
+    FROM `vrp_property_storage`
+    WHERE `property_id` = p_property_id AND `slot` = p_property_slot
+    FOR UPDATE;
+
+  IF v_found = 0 OR p_amount = 0 OR v_storage_amount < p_amount THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Property item unavailable';
+  END IF;
+
+  SET v_found = 1;
+  SELECT `item_name`, `amount`, `metadata`
+    INTO v_inventory_item, v_inventory_amount, v_inventory_metadata
+    FROM `vrp_character_inventory`
+    WHERE `character_id` = p_character_id AND `slot` = p_inventory_slot
+    FOR UPDATE;
+
+  IF p_merge = 1 THEN
+    IF v_found = 0 OR v_inventory_item <> v_storage_item
+      OR v_inventory_metadata <> v_storage_metadata
+      OR v_inventory_amount > 2147483647 - p_amount THEN
+      SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Inventory stack changed';
+    END IF;
+    UPDATE `vrp_character_inventory`
+      SET `amount` = `amount` + p_amount
+      WHERE `character_id` = p_character_id AND `slot` = p_inventory_slot;
+  ELSE
+    IF v_found = 1 THEN
+      SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Inventory slot is occupied';
+    END IF;
+    INSERT INTO `vrp_character_inventory`
+      (`character_id`, `slot`, `item_name`, `amount`, `metadata`)
+      VALUES (p_character_id, p_inventory_slot, v_storage_item, p_amount, v_storage_metadata);
+  END IF;
+
+  IF v_storage_amount = p_amount THEN
+    DELETE FROM `vrp_property_storage`
+      WHERE `property_id` = p_property_id AND `slot` = p_property_slot;
+  ELSE
+    UPDATE `vrp_property_storage`
+      SET `amount` = `amount` - p_amount
+      WHERE `property_id` = p_property_id AND `slot` = p_property_slot;
+  END IF;
+
+  COMMIT;
+  SELECT 1 AS success;
+END$$
+DELIMITER ;
