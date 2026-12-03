@@ -298,6 +298,11 @@ public VRP_OnVehiclePurchaseFailed(playerid)
 	return 1;
 }
 
+public VRP_OnVehicleImpoundResult(vehDbId, bool:success)
+{
+	return 1;
+}
+
 public VRP_OnVehicleTrunkLoaded(vrpVehId, gameVehId)
 {
 	return 1;
