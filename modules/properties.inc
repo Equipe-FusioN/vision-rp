@@ -314,8 +314,10 @@ public VRP_Internal_OnPropertySafeCashFetched(playerid, propId, sessionToken, ch
 		&& VRP_GetCharacterID(playerid) == characterId
 		&& VRP_IsEconomyLoaded(playerid))
 	{
-		VRP_ApplyCashBalanceUpdate(playerid, newCash,
-			deposit ? "Property Safe Deposit" : "Property Safe Withdraw");
+		if (deposit)
+			VRP_ApplyCashBalanceUpdate(playerid, newCash, "Property Safe Deposit");
+		else
+			VRP_ApplyCashBalanceUpdate(playerid, newCash, "Property Safe Withdraw");
 		CallLocalFunction("VRP_OnPropertySafeCashChanged", "ddddd", playerid, propId, amount, deposit, success);
 	}
 	return 1;
