@@ -19,6 +19,7 @@ static PlayerFaction[MAX_PLAYERS];
 static PlayerFactionRank[MAX_PLAYERS];
 static bool:PlayerOnDuty[MAX_PLAYERS];
 static bool:PlayerFactionLoaded[MAX_PLAYERS];
+static bool:PlayerFactionMutationPending[MAX_PLAYERS];
 
 forward VRP_OnPlayerFactionLoaded(playerid, characterId);
 stock bool:VRP_IsPlayerFactionLoaded(playerid)
@@ -28,6 +29,7 @@ stock bool:VRP_IsPlayerFactionLoaded(playerid)
 
 // Callbacks Headless
 forward VRP_OnPlayerFactionChanged(playerid, factionId, rank);
+forward VRP_OnPlayerFactionChangeResult(playerid, factionId, rank, bool:success);
 forward VRP_OnPlayerDutyChanged(playerid, bool:onDuty);
 forward VRP_OnPlayerPaycheckReceived(playerid, amount);
 
@@ -75,34 +77,58 @@ stock bool:VRP_IsPlayerOnDuty(playerid)
 
 stock bool:VRP_SetPlayerFaction(playerid, factionId, rank = 0)
 {
-	if (!VRP_IsPlayerFactionLoaded(playerid)) return false;
+	if (!VRP_IsPlayerFactionLoaded(playerid) || PlayerFactionMutationPending[playerid]) return false;
 	if (factionId < 0 || factionId >= VRP_MAX_FACTIONS) return false;
 	if (rank < 0 || rank >= VRP_MAX_FACTION_RANKS) return false;
 	if (factionId > 0 && !FactionData[factionId][facExists]) return false;
 
-	if (PlayerFaction[playerid] > 0 && FactionData[PlayerFaction[playerid]][facExists])
-	{
-		Group_SetPlayer(FactionData[PlayerFaction[playerid]][facGroup], playerid, false);
-	}
+	new oldFaction = PlayerFaction[playerid];
+	new oldRank = PlayerFactionRank[playerid];
+	new oldDuty = PlayerOnDuty[playerid];
+
+	if (oldFaction > 0 && FactionData[oldFaction][facExists])
+		Group_SetPlayer(FactionData[oldFaction][facGroup], playerid, false);
 
 	PlayerFaction[playerid] = factionId;
 	PlayerFactionRank[playerid] = rank;
 	PlayerOnDuty[playerid] = false;
-
 	if (factionId > 0 && FactionData[factionId][facExists])
-	{
 		Group_SetPlayer(FactionData[factionId][facGroup], playerid, true);
-	}
 
+	PlayerFactionMutationPending[playerid] = true;
 	new query[160];
 	mysql_format(VRP_GetDatabase(), query, sizeof(query),
 		"UPDATE `vrp_characters` SET `faction_id` = %d, `faction_rank` = %d WHERE `id` = %d",
 		factionId, rank, VRP_GetCharacterID(playerid)
 	);
-	mysql_tquery(VRP_GetDatabase(), query);
-
-	CallLocalFunction("VRP_OnPlayerFactionChanged", "ddd", playerid, factionId, rank);
+	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnPlayerFactionChanged", "dddddddd",
+		playerid, VRP_GetPlayerSessionToken(playerid), VRP_GetCharacterID(playerid),
+		oldFaction, oldRank, oldDuty, factionId, rank);
 	return true;
+}
+
+forward VRP_Internal_OnPlayerFactionChanged(playerid, sessionToken, characterId, oldFaction, oldRank, bool:oldDuty, newFaction, newRank);
+public VRP_Internal_OnPlayerFactionChanged(playerid, sessionToken, characterId, oldFaction, oldRank, bool:oldDuty, newFaction, newRank)
+{
+	new bool:success = (cache_errno() == 0);
+	if (VRP_IsPlayerSessionValid(playerid, sessionToken)
+		&& VRP_IsCharacterLoaded(playerid) && VRP_GetCharacterID(playerid) == characterId)
+	{
+		PlayerFactionMutationPending[playerid] = false;
+		if (!success)
+		{
+			if (newFaction > 0 && FactionData[newFaction][facExists])
+				Group_SetPlayer(FactionData[newFaction][facGroup], playerid, false);
+			PlayerFaction[playerid] = oldFaction;
+			PlayerFactionRank[playerid] = oldRank;
+			PlayerOnDuty[playerid] = oldDuty;
+			if (oldFaction > 0 && FactionData[oldFaction][facExists])
+				Group_SetPlayer(FactionData[oldFaction][facGroup], playerid, true);
+		}
+		else CallLocalFunction("VRP_OnPlayerFactionChanged", "ddd", playerid, newFaction, newRank);
+		CallLocalFunction("VRP_OnPlayerFactionChangeResult", "dddd", playerid, newFaction, newRank, success);
+	}
+	return success;
 }
 
 stock VRP_SetPlayerDuty(playerid, bool:onDuty)
@@ -178,5 +204,6 @@ hook OnPlayerConnect(playerid)
 	PlayerFactionRank[playerid] = 0;
 	PlayerOnDuty[playerid] = false;
 	PlayerFactionLoaded[playerid] = false;
+	PlayerFactionMutationPending[playerid] = false;
 	return 1;
 }
