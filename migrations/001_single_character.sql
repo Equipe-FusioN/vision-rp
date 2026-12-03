@@ -5,6 +5,8 @@
 -- more than one character. Resolve those accounts manually first; no character
 -- data is deleted or merged automatically.
 
+DROP PROCEDURE IF EXISTS vrp_assert_single_character_per_account;
+
 DELIMITER //
 CREATE PROCEDURE vrp_assert_single_character_per_account()
 BEGIN
