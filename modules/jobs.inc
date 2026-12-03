@@ -119,7 +119,7 @@ stock VRP_GetPlayerJobXP(playerid, jobId)
 	return PlayerJobXP[playerid][jobId];
 }
 
-static stock VRP_Internal_SaveJobProgress(playerid, jobId, level, xp, payout, xpGained, bool:leveledUp)
+static stock bool:VRP_Internal_SaveJobProgress(playerid, jobId, level, xp, payout, xpGained, bool:leveledUp)
 {
 	if (PlayerJobTaskPending[playerid] || !VRP_IsPlayerJobsLoaded(playerid)
 		|| jobId <= 0 || jobId >= VRP_MAX_JOBS || !RegisteredJobs[jobId][jDefExists]
@@ -155,7 +155,7 @@ public VRP_Internal_OnJobTaskSettled(playerid, sessionToken, characterId, jobId)
 		|| PlayerJobPendingJobId[playerid] != jobId) return 0;
 
 	new successValue;
-	new bool:success = (cache_errno() == 0 && cache_num_rows() > 0);
+	new bool:success = (mysql_errno(VRP_GetDatabase()) == 0 && cache_num_rows() > 0);
 	if (success)
 	{
 		cache_get_value_name_int(0, "success", successValue);
@@ -286,7 +286,7 @@ stock bool:VRP_SetPlayerJob(playerid, jobId)
 forward VRP_Internal_OnPlayerJobChanged(playerid, sessionToken, characterId, oldJob);
 public VRP_Internal_OnPlayerJobChanged(playerid, sessionToken, characterId, oldJob)
 {
-	new bool:success = (cache_errno() == 0);
+	new bool:success = (mysql_errno(VRP_GetDatabase()) == 0);
 	if (VRP_IsPlayerSessionValid(playerid, sessionToken)
 		&& VRP_IsCharacterLoaded(playerid) && VRP_GetCharacterID(playerid) == characterId)
 	{
