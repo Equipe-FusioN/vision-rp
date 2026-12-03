@@ -66,7 +66,7 @@ stock bool:VRP_GetShopItemData(shopId, slot, itemName[], len = sizeof(itemName),
 }
 
 // Retorno: 1 = enfileirada; 0 = inválida/ocupado; -1 = saldo local insuficiente;
-// -2 = inventário sem capacidade; -3 = sem permissão de facção.
+// -3 = sem permissão de facção.
 // O resultado definitivo chega em VRP_OnShopItemPurchaseResult.
 stock VRP_BuyShopItem(playerid, shopId, slot, amount = 1, bool:useBank = false)
 {
@@ -121,7 +121,11 @@ public VRP_Internal_OnFreeShopPurchaseChecked(playerid, sessionToken, characterI
 {
 	if (cache_num_rows() != 1)
 	{
-		if (VRP_IsPlayerSessionValid(playerid, sessionToken)) ShopPurchasePending[playerid] = false;
+		if (VRP_IsPlayerSessionValid(playerid, sessionToken))
+		{
+			ShopPurchasePending[playerid] = false;
+			CallLocalFunction("VRP_OnShopItemPurchaseResult", "ddsddd", playerid, shopId, itemName, amount, totalPrice, 0);
+		}
 		return 0;
 	}
 	if (!VRP_IsPlayerSessionValid(playerid, sessionToken)
@@ -150,7 +154,14 @@ public VRP_Internal_OnShopPurchaseDebited(playerid, sessionToken, characterId, s
 		return 0;
 	}
 	if (useBank)
+	{
 		VRP_ApplyBankBalanceUpdateFrom(playerid, VRP_GetBank(playerid) - totalPrice, VRP_GetBank(playerid), "Shop Purchase");
+		new logQuery[256];
+		mysql_format(VRP_GetDatabase(), logQuery, sizeof(logQuery),
+			"INSERT INTO vrp_bank_transactions (character_id, type, amount, description) VALUES (%d, 'debit', %d, 'Shop Purchase')",
+			characterId, totalPrice);
+		mysql_tquery(VRP_GetDatabase(), logQuery);
+	}
 	else
 		VRP_ApplyCashBalanceUpdate(playerid, VRP_GetCash(playerid) - totalPrice, "Shop Purchase");
 
