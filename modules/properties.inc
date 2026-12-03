@@ -33,7 +33,21 @@ enum E_VRP_PROP_STORAGE_SLOT
 
 static PropertyData[VRP_MAX_PROPERTIES][E_VRP_PROPERTY_DATA];
 static PropertyStorage[VRP_MAX_PROPERTIES][VRP_PROPERTY_STORAGE_SLOTS][E_VRP_PROP_STORAGE_SLOT];
+static bool:PropertyStorageLoaded[VRP_MAX_PROPERTIES];
+static bool:VRP_PropertiesLoaded;
 new Iterator:VRP_Properties<VRP_MAX_PROPERTIES>;
+
+forward VRP_OnPropertyStorageLoaded(propId);
+stock bool:VRP_ArePropertiesLoaded()
+{
+	return VRP_PropertiesLoaded;
+}
+
+stock bool:VRP_IsPropertyStorageLoaded(propId)
+{
+	return (VRP_PropertiesLoaded && propId >= 0 && propId < VRP_MAX_PROPERTIES
+		&& Iter_Contains(VRP_Properties, propId) && PropertyStorageLoaded[propId]);
+}
 
 // Callbacks Headless
 forward VRP_OnPropertiesLoaded(count);
@@ -44,6 +58,7 @@ forward VRP_OnPropertyStorageUpdated(propId);
 
 stock VRP_LoadAllProperties()
 {
+	VRP_PropertiesLoaded = false;
 	mysql_tquery(VRP_GetDatabase(), "SELECT * FROM `vrp_properties`", "VRP_Internal_OnPropsLoaded");
 }
 
@@ -70,6 +85,8 @@ public VRP_Internal_OnPropsLoaded()
 
 		Iter_Add(VRP_Properties, i);
 
+		PropertyStorageLoaded[i] = false;
+
 		// Carrega os itens do baú da propriedade
 		new query[160];
 		mysql_format(VRP_GetDatabase(), query, sizeof(query),
@@ -78,6 +95,7 @@ public VRP_Internal_OnPropsLoaded()
 		);
 		mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnPropStorageLoad", "d", i);
 	}
+	VRP_PropertiesLoaded = true;
 	CallLocalFunction("VRP_OnPropertiesLoaded", "d", rows);
 	return 1;
 }
@@ -98,12 +116,14 @@ public VRP_Internal_OnPropStorageLoad(propId)
 			cache_get_value_name(i, "metadata", PropertyStorage[propId][slot][pSlotMetadata], 128);
 		}
 	}
+	PropertyStorageLoaded[propId] = true;
+	CallLocalFunction("VRP_OnPropertyStorageLoaded", "d", propId);
 	return 1;
 }
 
 stock VRP_GetPlayerNearestProperty(playerid, Float:range = 2.0, &bool:isExit = false)
 {
-	if (!IsPlayerConnected(playerid)) return -1;
+	if (!IsPlayerConnected(playerid) || !VRP_ArePropertiesLoaded()) return -1;
 
 	new vw = GetPlayerVirtualWorld(playerid);
 	new interior = GetPlayerInterior(playerid);
@@ -144,7 +164,8 @@ stock VRP_GetPlayerNearestProperty(playerid, Float:range = 2.0, &bool:isExit = f
 
 stock bool:VRP_EnterProperty(playerid, propId)
 {
-	if (!VRP_IsCharacterLoaded(playerid) || !Iter_Contains(VRP_Properties, propId) || PropertyData[propId][propLocked]) return false;
+	if (!VRP_IsCharacterLoaded(playerid) || !VRP_ArePropertiesLoaded()
+		|| !Iter_Contains(VRP_Properties, propId) || PropertyData[propId][propLocked]) return false;
 
 	SetPlayerInterior(playerid, PropertyData[propId][propInterior]);
 	SetPlayerVirtualWorld(playerid, PropertyData[propId][propVW]);
@@ -154,7 +175,8 @@ stock bool:VRP_EnterProperty(playerid, propId)
 
 stock bool:VRP_ExitProperty(playerid, propId)
 {
-	if (!VRP_IsCharacterLoaded(playerid) || !Iter_Contains(VRP_Properties, propId) || PropertyData[propId][propLocked]) return false;
+	if (!VRP_IsCharacterLoaded(playerid) || !VRP_ArePropertiesLoaded()
+		|| !Iter_Contains(VRP_Properties, propId) || PropertyData[propId][propLocked]) return false;
 
 	SetPlayerInterior(playerid, 0);
 	SetPlayerVirtualWorld(playerid, 0);
@@ -164,7 +186,8 @@ stock bool:VRP_ExitProperty(playerid, propId)
 
 stock bool:VRP_BuyProperty(playerid, propId)
 {
-	if (!VRP_IsEconomyLoaded(playerid) || !Iter_Contains(VRP_Properties, propId)
+	if (!VRP_IsEconomyLoaded(playerid) || !VRP_ArePropertiesLoaded()
+		|| !Iter_Contains(VRP_Properties, propId)
 		|| PropertyData[propId][propOwnerCharID] != 0) return false;
 
 	new query[384];
@@ -230,7 +253,7 @@ public VRP_Internal_OnPropertyBuyFetched(playerid, propId, sessionToken, charact
 
 stock bool:VRP_TogglePropertyLock(playerid, propId)
 {
-	if (!VRP_IsCharacterLoaded(playerid) || !Iter_Contains(VRP_Properties, propId)) return false;
+	if (!VRP_IsCharacterLoaded(playerid) || !VRP_IsPropertyStorageLoaded(propId)) return false;
 	if (PropertyData[propId][propOwnerCharID] != VRP_GetCharacterID(playerid)) return false;
 
 	PropertyData[propId][propLocked] = !PropertyData[propId][propLocked];
@@ -241,7 +264,7 @@ stock bool:VRP_TogglePropertyLock(playerid, propId)
 // Cofre Financeiro da Propriedade
 stock VRP_GetPropertySafeCash(propId)
 {
-	if (!Iter_Contains(VRP_Properties, propId)) return 0;
+	if (!VRP_ArePropertiesLoaded() || !Iter_Contains(VRP_Properties, propId)) return 0;
 	return PropertyData[propId][propSafeCash];
 }
 
@@ -257,7 +280,8 @@ stock bool:VRP_WithdrawPropertySafe(playerid, propId, amount)
 
 static stock bool:VRP_Internal_ChangePropertySafeCash(playerid, propId, amount, bool:deposit)
 {
-	if (!VRP_IsEconomyLoaded(playerid) || !Iter_Contains(VRP_Properties, propId) || amount <= 0) return false;
+	if (!VRP_IsEconomyLoaded(playerid) || !VRP_ArePropertiesLoaded()
+		|| !Iter_Contains(VRP_Properties, propId) || amount <= 0) return false;
 
 	new characterId = VRP_GetCharacterID(playerid);
 	if (PropertyData[propId][propOwnerCharID] != characterId) return false;
@@ -346,7 +370,7 @@ public VRP_Internal_OnPropertySafeCashFetched(playerid, propId, sessionToken, ch
 // Baú de Itens da Propriedade
 stock bool:VRP_PutItemInPropertyStorage(playerid, propId, const itemName[], amount = 1, const metadata[] = "")
 {
-	if (!VRP_IsCharacterLoaded(playerid) || !Iter_Contains(VRP_Properties, propId) || amount <= 0
+	if (!VRP_IsCharacterLoaded(playerid) || !VRP_IsPropertyStorageLoaded(propId) || amount <= 0
 		|| VRP_GetItemIdByName(itemName) == -1 || strlen(itemName) >= 32
 		|| strlen(metadata) >= 128) return false;
 	if (PropertyData[propId][propOwnerCharID] != VRP_GetCharacterID(playerid)) return false;
@@ -414,7 +438,7 @@ stock bool:VRP_TakeItemFromPropertyStorage(playerid, propId, slot, amount = 1)
 
 stock bool:VRP_GetPropertyStorageSlot(propId, slot, itemName[], len = sizeof(itemName), &amount = 0, metadata[] = "", metaLen = 128)
 {
-	if (!Iter_Contains(VRP_Properties, propId)) return false;
+	if (!VRP_IsPropertyStorageLoaded(propId)) return false;
     if (slot < 0 || slot >= VRP_PROPERTY_STORAGE_SLOTS || !PropertyStorage[propId][slot][pSlotUsed]) return false;
     format(itemName, len, "%s", PropertyStorage[propId][slot][pSlotItemName]);
     amount = PropertyStorage[propId][slot][pSlotAmount];
