@@ -122,7 +122,8 @@ stock VRP_GetPlayerJobXP(playerid, jobId)
 static stock VRP_Internal_SaveJobProgress(playerid, jobId, level, xp, payout, xpGained, bool:leveledUp)
 {
 	if (PlayerJobTaskPending[playerid] || !VRP_IsPlayerJobsLoaded(playerid)
-		|| jobId <= 0 || jobId >= VRP_MAX_JOBS || !RegisteredJobs[jobId][jDefExists]) return false;
+		|| jobId <= 0 || jobId >= VRP_MAX_JOBS || !RegisteredJobs[jobId][jDefExists]
+		|| payout < 0) return false;
 
 	PlayerJobTaskPending[playerid] = true;
 	PlayerJobPendingOldLevel[playerid] = PlayerJobLevel[playerid][jobId];
@@ -136,109 +137,56 @@ static stock VRP_Internal_SaveJobProgress(playerid, jobId, level, xp, payout, xp
 	PlayerJobPendingXPGained[playerid] = xpGained;
 	PlayerJobPendingLeveled[playerid] = leveledUp;
 
-	new query[320];
+	new query[384];
 	mysql_format(VRP_GetDatabase(), query, sizeof(query),
-		"INSERT INTO `vrp_character_jobs` (`character_id`, `job_name`, `level`, `xp`) VALUES (%d, '%e', %d, %d) ON DUPLICATE KEY UPDATE `level` = %d, `xp` = %d",
-		PlayerJobPendingCharacter[playerid], RegisteredJobs[jobId][jDefName], level, xp, level, xp);
-	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnJobProgressSaved", "dddd",
+		"CALL \`vrp_complete_job_task\`(%d, '%e', %d, %d, %d)",
+		PlayerJobPendingCharacter[playerid], RegisteredJobs[jobId][jDefName], level, xp, payout);
+	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnJobTaskSettled", "dddd",
 		playerid, PlayerJobPendingSession[playerid], PlayerJobPendingCharacter[playerid], jobId);
 	return true;
 }
 
-forward VRP_Internal_OnJobProgressSaved(playerid, sessionToken, characterId, jobId);
-public VRP_Internal_OnJobProgressSaved(playerid, sessionToken, characterId, jobId)
+forward VRP_Internal_OnJobTaskSettled(playerid, sessionToken, characterId, jobId);
+public VRP_Internal_OnJobTaskSettled(playerid, sessionToken, characterId, jobId)
 {
 	if (playerid < 0 || playerid >= MAX_PLAYERS || !PlayerJobTaskPending[playerid]
 		|| PlayerJobPendingSession[playerid] != sessionToken
 		|| PlayerJobPendingCharacter[playerid] != characterId
 		|| PlayerJobPendingJobId[playerid] != jobId) return 0;
 
-	if (cache_errno() != 0)
+	new successValue;
+	new bool:success = (cache_errno() == 0 && cache_num_rows() > 0);
+	if (success)
 	{
-		PlayerJobTaskPending[playerid] = false;
-		if (VRP_IsPlayerSessionValid(playerid, sessionToken) && VRP_IsCharacterLoaded(playerid)
-			&& VRP_GetCharacterID(playerid) == characterId)
-			CallLocalFunction("VRP_OnJobTaskResult", "dddd", playerid, jobId, PlayerJobPendingPayout[playerid], 0);
-		return 0;
+		cache_get_value_name_int(0, "success", successValue);
+		success = (successValue == 1);
 	}
 
-	// XP/nível só entram no cache depois da confirmação no banco.
-	if (VRP_IsPlayerSessionValid(playerid, sessionToken) && VRP_IsCharacterLoaded(playerid)
-		&& VRP_GetCharacterID(playerid) == characterId)
+	// O resultado pertence ao character_id capturado, mesmo se a sessão do
+	// jogador mudou enquanto a transação estava em andamento.
+	if (success && VRP_IsCharacterLoaded(playerid) && VRP_GetCharacterID(playerid) == characterId)
 	{
 		PlayerJobLevel[playerid][jobId] = PlayerJobPendingNewLevel[playerid];
 		PlayerJobXP[playerid][jobId] = PlayerJobPendingNewXP[playerid];
 		PlayerJobState[playerid][pJobDeliveriesCount]++;
-	}
-
-	// O crédito é feito diretamente pelo character_id: a desconexão entre os
-	// callbacks não descarta o pagamento que já foi aceito junto com o progresso.
-	if (PlayerJobPendingPayout[playerid] <= 0)
-	{
-		VRP_Internal_FinishJobTask(playerid, sessionToken, characterId, jobId, true);
-		return 1;
-	}
-	new query[192];
-	mysql_format(VRP_GetDatabase(), query, sizeof(query),
-		"UPDATE `vrp_characters` SET `cash` = `cash` + %d WHERE `id` = %d AND `cash` <= %d",
-		PlayerJobPendingPayout[playerid], characterId, 2147483647 - PlayerJobPendingPayout[playerid]);
-	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnJobPayoutSaved", "dddd",
-		playerid, sessionToken, characterId, jobId);
-	return 1;
-}
-
-forward VRP_Internal_OnJobPayoutSaved(playerid, sessionToken, characterId, jobId);
-public VRP_Internal_OnJobPayoutSaved(playerid, sessionToken, characterId, jobId)
-{
-	new bool:success = (cache_errno() == 0 && cache_affected_rows() > 0);
-	VRP_Internal_FinishJobTask(playerid, sessionToken, characterId, jobId, success);
-	return success;
-}
-
-static stock VRP_Internal_FinishJobTask(playerid, sessionToken, characterId, jobId, bool:success)
-{
-	if (playerid < 0 || playerid >= MAX_PLAYERS || !PlayerJobTaskPending[playerid]
-		|| PlayerJobPendingSession[playerid] != sessionToken
-		|| PlayerJobPendingCharacter[playerid] != characterId
-		|| PlayerJobPendingJobId[playerid] != jobId) return 0;
-
-	if (!success)
-	{
-		// Compensa o progresso se o crédito não foi confirmado.
-		new rollback[320];
-		mysql_format(VRP_GetDatabase(), rollback, sizeof(rollback),
-			"INSERT INTO `vrp_character_jobs` (`character_id`, `job_name`, `level`, `xp`) VALUES (%d, '%e', %d, %d) ON DUPLICATE KEY UPDATE `level` = %d, `xp` = %d",
-			characterId, RegisteredJobs[jobId][jDefName], PlayerJobPendingOldLevel[playerid],
-			PlayerJobPendingOldXP[playerid], PlayerJobPendingOldLevel[playerid], PlayerJobPendingOldXP[playerid]);
-		mysql_tquery(VRP_GetDatabase(), rollback);
-		if (VRP_IsPlayerSessionValid(playerid, sessionToken) && VRP_IsCharacterLoaded(playerid)
-			&& VRP_GetCharacterID(playerid) == characterId)
+		if (PlayerJobPendingPayout[playerid] > 0 && VRP_IsEconomyLoaded(playerid))
 		{
-			PlayerJobLevel[playerid][jobId] = PlayerJobPendingOldLevel[playerid];
-			PlayerJobXP[playerid][jobId] = PlayerJobPendingOldXP[playerid];
+			new refresh[160];
+			mysql_format(VRP_GetDatabase(), refresh, sizeof(refresh),
+				"SELECT \`cash\` FROM \`vrp_characters\` WHERE \`id\` = %d LIMIT 1", characterId);
+			mysql_tquery(VRP_GetDatabase(), refresh, "VRP_Internal_OnJobPayoutCacheRefresh", "ddd",
+				playerid, VRP_GetPlayerSessionToken(playerid), characterId);
 		}
 	}
-	else if (PlayerJobPendingPayout[playerid] > 0
-		&& VRP_IsPlayerSessionValid(playerid, sessionToken)
-		&& VRP_IsCharacterLoaded(playerid) && VRP_GetCharacterID(playerid) == characterId
-		&& VRP_IsEconomyLoaded(playerid))
-	{
-		new refresh[128];
-		mysql_format(VRP_GetDatabase(), refresh, sizeof(refresh),
-			"SELECT `cash` FROM `vrp_characters` WHERE `id` = %d LIMIT 1", characterId);
-		mysql_tquery(VRP_GetDatabase(), refresh, "VRP_Internal_OnJobPayoutCacheRefresh", "ddd",
-			playerid, sessionToken, characterId);
-	}
-
-	if (success && VRP_IsPlayerSessionValid(playerid, sessionToken)
-		&& VRP_IsCharacterLoaded(playerid) && VRP_GetCharacterID(playerid) == characterId)
-	{
-		CallLocalFunction("VRP_OnJobTaskCompleted", "ddddb", playerid, jobId,
-			PlayerJobPendingPayout[playerid], PlayerJobPendingXPGained[playerid], PlayerJobPendingLeveled[playerid]);
-	}
 	PlayerJobTaskPending[playerid] = false;
+
 	if (VRP_IsPlayerSessionValid(playerid, sessionToken))
+	{
+		if (success)
+			CallLocalFunction("VRP_OnJobTaskCompleted", "ddddb", playerid, jobId,
+				PlayerJobPendingPayout[playerid], PlayerJobPendingXPGained[playerid], PlayerJobPendingLeveled[playerid]);
 		CallLocalFunction("VRP_OnJobTaskResult", "dddd", playerid, jobId, PlayerJobPendingPayout[playerid], success);
+	}
 	return success;
 }
 
