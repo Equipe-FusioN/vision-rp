@@ -87,11 +87,6 @@ stock VRP_BuyShopItem(playerid, shopId, slot, amount = 1, bool:useBank = false)
 	new totalPrice = unitPrice * amount;
 	if ((useBank ? VRP_GetBank(playerid) : VRP_GetCash(playerid)) < totalPrice) return -1;
 
-	new itemId = VRP_GetItemIdByName(ShopItemNames[shopId][slot]);
-	if (itemId == -1) return 0;
-	new Float:addedWeight = RegisteredItems[itemId][defWeight] * float(amount);
-	if ((VRP_GetPlayerInventoryWeight(playerid) + addedWeight) > VRP_DEFAULT_INV_WEIGHT) return -2;
-
 	ShopPurchasePending[playerid] = true;
 	new characterId = VRP_GetCharacterID(playerid);
 	new query[256];
