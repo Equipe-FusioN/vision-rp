@@ -17,10 +17,18 @@ enum E_VRP_META_ENTRY
 };
 
 static CharacterMetadata[MAX_PLAYERS][VRP_MAX_METADATA_KEYS][E_VRP_META_ENTRY];
+static bool:MetadataLoaded[MAX_PLAYERS];
+
+forward VRP_OnMetadataLoaded(playerid, characterId);
+
+stock bool:VRP_IsMetadataLoaded(playerid)
+{
+	return (VRP_IsCharacterLoaded(playerid) && MetadataLoaded[playerid]);
+}
 
 stock bool:VRP_SetMetadata(playerid, const key[], const value[])
 {
-	if (!VRP_IsCharacterLoaded(playerid)) return false;
+	if (!VRP_IsMetadataLoaded(playerid)) return false;
 
 	new freeSlot = -1;
 	for (new i = 0; i < VRP_MAX_METADATA_KEYS; i++)
@@ -120,6 +128,8 @@ public VRP_Internal_OnMetaLoaded(playerid, sessionToken, characterId)
 		cache_get_value_name(i, "meta_key", CharacterMetadata[playerid][i][metaKey], VRP_MAX_META_KEY_LEN);
 		cache_get_value_name(i, "meta_value", CharacterMetadata[playerid][i][metaValue], VRP_MAX_META_VAL_LEN);
 	}
+	MetadataLoaded[playerid] = true;
+	CallLocalFunction("VRP_OnMetadataLoaded", "dd", playerid, characterId);
 	return 1;
 }
 
@@ -129,5 +139,6 @@ hook OnPlayerConnect(playerid)
 	{
 		CharacterMetadata[playerid][i][metaUsed] = false;
 	}
+	MetadataLoaded[playerid] = false;
 	return 1;
 }
