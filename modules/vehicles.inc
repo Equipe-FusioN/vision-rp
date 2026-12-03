@@ -9,6 +9,7 @@ enum E_VRP_VEHICLE_DATA
 {
 	vehDbID,
 	vehOwnerCharID,
+	vehLoadToken,
 	vehGameID,
 	vehModel,
 	vehPlate[12],
@@ -31,6 +32,7 @@ enum E_VRP_TRUNK_SLOT
 };
 
 static VehicleData[VRP_MAX_OWNED_VEHICLES][E_VRP_VEHICLE_DATA];
+static bool:VehicleSlotPending[VRP_MAX_OWNED_VEHICLES];
 static VehicleTrunk[VRP_MAX_OWNED_VEHICLES][VRP_VEHICLE_TRUNK_SLOTS][E_VRP_TRUNK_SLOT];
 new Iterator:VRP_SpawnedVehicles<VRP_MAX_OWNED_VEHICLES>;
 
@@ -85,7 +87,7 @@ stock VRP_SetVehicleColors(vrpVehId, color1, color2)
 	return 1;
 }
 
-// Verifica se o jogador é dono ou possui a chave física ("vehicle_key" com metadado "plate:PLACA")
+// Verifica se o jogador Ã© dono ou possui a chave fÃ­sica ("vehicle_key" com metadado "plate:PLACA")
 stock bool:VRP_HasVehicleKey(playerid, vrpVehId)
 {
 	if (!Iter_Contains(VRP_SpawnedVehicles, vrpVehId)) return false;
@@ -107,7 +109,7 @@ stock bool:VRP_HasVehicleKey(playerid, vrpVehId)
 	return false;
 }
 
-// Criar novo veículo no banco
+// Criar novo veÃ­culo no banco
 stock VRP_CreateOwnedVehicle(playerid, model, const plate[], color1 = 1, color2 = 1)
 {
 	if (!VRP_IsCharacterLoaded(playerid)) return 0;
@@ -117,14 +119,18 @@ stock VRP_CreateOwnedVehicle(playerid, model, const plate[], color1 = 1, color2 
 		"INSERT INTO `vrp_vehicles` (`owner_char_id`, `model`, `plate`, `color1`, `color2`) VALUES (%d, %d, '%e', %d, %d)",
 		VRP_GetCharacterID(playerid), model, plate, color1, color2
 	);
-	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnVehCreated", "ds", playerid, plate);
+	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnVehCreated", "dsdd",
+		playerid, plate, VRP_GetPlayerSessionToken(playerid), VRP_GetCharacterID(playerid)
+	);
 	return 1;
 }
 
-forward VRP_Internal_OnVehCreated(playerid, const plate[]);
-public VRP_Internal_OnVehCreated(playerid, const plate[])
+forward VRP_Internal_OnVehCreated(playerid, const plate[], sessionToken, characterId);
+public VRP_Internal_OnVehCreated(playerid, const plate[], sessionToken, characterId)
 {
-	if (!IsPlayerConnected(playerid)) return 0;
+	if (!VRP_IsPlayerSessionValid(playerid, sessionToken)
+		|| !VRP_IsCharacterLoaded(playerid)
+		|| VRP_GetCharacterID(playerid) != characterId) return 0;
 	new vehDbId = cache_insert_id();
 
 	new meta[32];
@@ -135,12 +141,21 @@ public VRP_Internal_OnVehCreated(playerid, const plate[])
 	return 1;
 }
 
-// Spawnar veículo da garagem pelo ID do banco
+// Spawnar veÃ­culo da garagem pelo ID do banco
 stock VRP_SpawnOwnedVehicle(vehDbId, Float:x, Float:y, Float:z, Float:a)
 {
-	new slot = Iter_Free(VRP_SpawnedVehicles);
-	if (slot == ITER_NONE) return -1;
+	new slot = -1;
+	for (new i = 0; i < VRP_MAX_OWNED_VEHICLES; i++)
+	{
+		if (!Iter_Contains(VRP_SpawnedVehicles, i) && !VehicleSlotPending[i])
+		{
+			slot = i;
+			break;
+		}
+	}
+	if (slot == -1) return -1;
 
+	VehicleSlotPending[slot] = true;
 	new query[256];
 	mysql_format(VRP_GetDatabase(), query, sizeof(query),
 		"SELECT * FROM `vrp_vehicles` WHERE `id` = %d LIMIT 1",
@@ -153,7 +168,12 @@ stock VRP_SpawnOwnedVehicle(vehDbId, Float:x, Float:y, Float:z, Float:a)
 forward VRP_Internal_OnVehFetch(slot, Float:x, Float:y, Float:z, Float:a);
 public VRP_Internal_OnVehFetch(slot, Float:x, Float:y, Float:z, Float:a)
 {
-	if (cache_num_rows() == 0) return 0;
+	if (slot < 0 || slot >= VRP_MAX_OWNED_VEHICLES || !VehicleSlotPending[slot]) return 0;
+	if (cache_num_rows() == 0)
+	{
+		VehicleSlotPending[slot] = false;
+		return 0;
+	}
 
 	new modsStr[128];
 	cache_get_value_name_int(0, "id", VehicleData[slot][vehDbID]);
@@ -168,6 +188,11 @@ public VRP_Internal_OnVehFetch(slot, Float:x, Float:y, Float:z, Float:a)
 	cache_get_value_name(0, "mods", modsStr, sizeof(modsStr));
 
 	new gameVehId = CreateVehicle(VehicleData[slot][vehModel], x, y, z, a, VehicleData[slot][vehColor1], VehicleData[slot][vehColor2], -1);
+	if (gameVehId == INVALID_VEHICLE_ID)
+	{
+		VehicleSlotPending[slot] = false;
+		return 0;
+	}
 	SetVehicleNumberPlate(gameVehId, VehicleData[slot][vehPlate]);
 
 	if (VehicleData[slot][vehHealth] < 250.0) VehicleData[slot][vehHealth] = 250.0;
@@ -194,6 +219,13 @@ public VRP_Internal_OnVehFetch(slot, Float:x, Float:y, Float:z, Float:a)
 	VehicleData[slot][vehGameID] = gameVehId;
 	VehicleData[slot][vehLocked] = true;
 	VehicleData[slot][vehSpawned] = true;
+	VehicleData[slot][vehLoadToken]++;
+	if (VehicleData[slot][vehLoadToken] <= 0) VehicleData[slot][vehLoadToken] = 1;
+	VehicleSlotPending[slot] = false;
+	for (new t = 0; t < VRP_VEHICLE_TRUNK_SLOTS; t++)
+	{
+		VehicleTrunk[slot][t][tSlotUsed] = false;
+	}
 	Iter_Add(VRP_SpawnedVehicles, slot);
 
 	new engine, lights, alarm, doors, bonnet, boot, objective;
@@ -206,15 +238,22 @@ public VRP_Internal_OnVehFetch(slot, Float:x, Float:y, Float:z, Float:a)
 		"SELECT `slot`, `item_name`, `amount`, `metadata` FROM `vrp_vehicle_trunks` WHERE `vehicle_id` = %d",
 		VehicleData[slot][vehDbID]
 	);
-	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnTrunkLoaded", "d", slot);
+	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnTrunkLoaded", "ddd",
+		slot, VehicleData[slot][vehLoadToken], VehicleData[slot][vehDbID]
+	);
 
 	CallLocalFunction("VRP_OnVehicleSpawned", "dd", slot, gameVehId);
 	return 1;
 }
 
-forward VRP_Internal_OnTrunkLoaded(slot);
-public VRP_Internal_OnTrunkLoaded(slot)
+forward VRP_Internal_OnTrunkLoaded(slot, loadToken, vehDbId);
+public VRP_Internal_OnTrunkLoaded(slot, loadToken, vehDbId)
 {
+	if (slot < 0 || slot >= VRP_MAX_OWNED_VEHICLES
+		|| !Iter_Contains(VRP_SpawnedVehicles, slot)
+		|| VehicleData[slot][vehLoadToken] != loadToken
+		|| VehicleData[slot][vehDbID] != vehDbId) return 0;
+
 	new rows = cache_num_rows();
 	for (new i = 0; i < rows; i++)
 	{
@@ -231,7 +270,7 @@ public VRP_Internal_OnTrunkLoaded(slot)
 	return 1;
 }
 
-// Salvar estado completo do veículo (Saúde, Combustível, Cores, Paintjob e Tuning)
+// Salvar estado completo do veÃ­culo (SaÃºde, CombustÃ­vel, Cores, Paintjob e Tuning)
 stock bool:VRP_SaveOwnedVehicle(vrpVehId)
 {
 	if (!Iter_Contains(VRP_SpawnedVehicles, vrpVehId)) return false;
@@ -256,7 +295,7 @@ stock bool:VRP_SaveOwnedVehicle(vrpVehId)
 	return true;
 }
 
-// Guardar veículo na garagem (salva tudo e destrói)
+// Guardar veÃ­culo na garagem (salva tudo e destrÃ³i)
 stock bool:VRP_DespawnOwnedVehicle(vrpVehId)
 {
 	if (!Iter_Contains(VRP_SpawnedVehicles, vrpVehId)) return false;
@@ -309,7 +348,7 @@ stock bool:VRP_PutItemInTrunk(vrpVehId, const itemName[], amount = 1, const meta
     return false;
 }
 
-// Timer de consumo de combustível
+// Timer de consumo de combustÃ­vel
 task VRP_FuelConsumptionTask[VRP_FUEL_TICK_INTERVAL]()
 {
     new engine, lights, alarm, doors, bonnet, boot, objective;
