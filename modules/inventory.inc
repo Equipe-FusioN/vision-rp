@@ -23,10 +23,27 @@ enum E_VRP_INV_SLOT
 
 static RegisteredItems[VRP_MAX_REGISTERED_ITEMS][E_VRP_ITEM_DEF];
 static PlayerInventory[MAX_PLAYERS][VRP_DEFAULT_INV_SLOTS][E_VRP_INV_SLOT];
+#define VRP_MAX_PENDING_INVENTORY_ITEMS (16)
+enum E_VRP_PENDING_ITEM
+{
+	pendingItemName[32],
+	pendingAmount,
+	pendingMetadata[128]
+};
+static PendingInventoryItems[MAX_PLAYERS][VRP_MAX_PENDING_INVENTORY_ITEMS][E_VRP_PENDING_ITEM];
+static PendingInventoryItemCount[MAX_PLAYERS];
+static bool:InventoryLoaded[MAX_PLAYERS];
 
 // Callbacks Headless
 forward VRP_OnItemUsed(playerid, slot, const itemName[], const metadata[]);
 forward VRP_OnInventoryUpdated(playerid);
+forward VRP_OnInventoryLoaded(playerid, characterId);
+forward VRP_OnInventoryPendingItemFailed(playerid, const itemName[], amount);
+
+stock bool:VRP_IsInventoryLoaded(playerid)
+{
+	return (VRP_IsCharacterLoaded(playerid) && InventoryLoaded[playerid]);
+}
 
 // Registrar definição de item (chamado pelo gamemode no OnGameModeInit)
 stock VRP_RegisterItem(const itemName[], Float:weight = 0.1, bool:stackable = true)
@@ -59,7 +76,7 @@ stock VRP_GetItemIdByName(const itemName[])
 
 stock Float:VRP_GetPlayerInventoryWeight(playerid)
 {
-	if (!VRP_IsCharacterLoaded(playerid)) return 0.0;
+	if (!VRP_IsInventoryLoaded(playerid)) return 0.0;
 	new Float:total = 0.0;
 	for (new i = 0; i < VRP_DEFAULT_INV_SLOTS; i++)
 	{
@@ -78,6 +95,16 @@ stock bool:VRP_GiveItem(playerid, const itemName[], amount = 1, const metadata[]
 
 	new itemId = VRP_GetItemIdByName(itemName);
 	if (itemId == -1) return false;
+
+	if (!VRP_IsInventoryLoaded(playerid))
+	{
+		if (PendingInventoryItemCount[playerid] >= VRP_MAX_PENDING_INVENTORY_ITEMS) return false;
+		new pendingSlot = PendingInventoryItemCount[playerid]++;
+		format(PendingInventoryItems[playerid][pendingSlot][pendingItemName], 32, "%s", itemName);
+		PendingInventoryItems[playerid][pendingSlot][pendingAmount] = amount;
+		format(PendingInventoryItems[playerid][pendingSlot][pendingMetadata], 128, "%s", metadata);
+		return true;
+	}
 
 	new Float:addedWeight = RegisteredItems[itemId][defWeight] * float(amount);
 	if ((VRP_GetPlayerInventoryWeight(playerid) + addedWeight) > VRP_DEFAULT_INV_WEIGHT)
@@ -120,7 +147,7 @@ stock bool:VRP_GiveItem(playerid, const itemName[], amount = 1, const metadata[]
 
 stock bool:VRP_RemoveItemFromSlot(playerid, slot, amount = 1)
 {
-	if (!VRP_IsCharacterLoaded(playerid)) return false;
+	if (!VRP_IsInventoryLoaded(playerid)) return false;
 	if (slot < 0 || slot >= VRP_DEFAULT_INV_SLOTS || !PlayerInventory[playerid][slot][slotUsed]) return false;
 	if (amount <= 0 || PlayerInventory[playerid][slot][slotAmount] < amount) return false;
 
@@ -141,7 +168,7 @@ stock bool:VRP_RemoveItemFromSlot(playerid, slot, amount = 1)
 
 stock bool:VRP_HasItem(playerid, const itemName[], minAmount = 1)
 {
-	if (!VRP_IsCharacterLoaded(playerid) || minAmount <= 0) return false;
+	if (!VRP_IsInventoryLoaded(playerid) || minAmount <= 0) return false;
 	new itemId = VRP_GetItemIdByName(itemName);
 	if (itemId == -1) return false;
 
@@ -159,7 +186,7 @@ stock bool:VRP_HasItem(playerid, const itemName[], minAmount = 1)
 
 stock bool:VRP_UseInventorySlot(playerid, slot)
 {
-	if (!VRP_IsCharacterLoaded(playerid)) return false;
+	if (!VRP_IsInventoryLoaded(playerid)) return false;
 	if (slot < 0 || slot >= VRP_DEFAULT_INV_SLOTS || !PlayerInventory[playerid][slot][slotUsed]) return false;
 
 	new itemId = PlayerInventory[playerid][slot][slotItemId];
@@ -170,7 +197,7 @@ stock bool:VRP_UseInventorySlot(playerid, slot)
 // Getter para o Gamemode desenhar a UI do inventário
 stock bool:VRP_GetInventorySlotData(playerid, slot, itemName[], len = sizeof(itemName), &amount = 0, metadata[] = "", metaLen = 128)
 {
-	if (!VRP_IsCharacterLoaded(playerid)) return false;
+	if (!VRP_IsInventoryLoaded(playerid)) return false;
 	if (slot < 0 || slot >= VRP_DEFAULT_INV_SLOTS || !PlayerInventory[playerid][slot][slotUsed]) return false;
 
 	new itemId = PlayerInventory[playerid][slot][slotItemId];
@@ -209,15 +236,23 @@ hook VRP_OnCharacterLoaded(playerid, characterId)
 		"SELECT `slot`, `item_name`, `amount`, `metadata` FROM `vrp_character_inventory` WHERE `character_id` = %d",
 		characterId
 	);
-	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnInvLoaded", "dd", playerid, VRP_GetPlayerSessionToken(playerid));
+	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnInvLoaded", "ddd",
+		playerid, VRP_GetPlayerSessionToken(playerid), characterId
+	);
 	return 1;
 }
 
-forward VRP_Internal_OnInvLoaded(playerid, sessionToken);
-public VRP_Internal_OnInvLoaded(playerid, sessionToken)
+forward VRP_Internal_OnInvLoaded(playerid, sessionToken, characterId);
+public VRP_Internal_OnInvLoaded(playerid, sessionToken, characterId)
 {
-	if (!VRP_IsPlayerSessionValid(playerid, sessionToken) || !VRP_IsCharacterLoaded(playerid)) return 0;
+	if (!VRP_IsPlayerSessionValid(playerid, sessionToken)
+		|| !VRP_IsCharacterLoaded(playerid)
+		|| VRP_GetCharacterID(playerid) != characterId) return 0;
 
+	for (new slot = 0; slot < VRP_DEFAULT_INV_SLOTS; slot++)
+	{
+		PlayerInventory[playerid][slot][slotUsed] = false;
+	}
 	new rows = cache_num_rows();
 	for (new i = 0; i < rows; i++)
 	{
@@ -237,6 +272,26 @@ public VRP_Internal_OnInvLoaded(playerid, sessionToken)
 		}
 	}
 
+	InventoryLoaded[playerid] = true;
+
+	new pendingCount = PendingInventoryItemCount[playerid];
+	PendingInventoryItemCount[playerid] = 0;
+	for (new p = 0; p < pendingCount; p++)
+	{
+		if (!VRP_GiveItem(playerid,
+			PendingInventoryItems[playerid][p][pendingItemName],
+			PendingInventoryItems[playerid][p][pendingAmount],
+			PendingInventoryItems[playerid][p][pendingMetadata]))
+		{
+			new keepSlot = PendingInventoryItemCount[playerid]++;
+			PendingInventoryItems[playerid][keepSlot] = PendingInventoryItems[playerid][p];
+			CallLocalFunction("VRP_OnInventoryPendingItemFailed", "dsd", playerid,
+				PendingInventoryItems[playerid][p][pendingItemName],
+				PendingInventoryItems[playerid][p][pendingAmount]);
+		}
+	}
+
+	CallLocalFunction("VRP_OnInventoryLoaded", "dd", playerid, characterId);
 	CallLocalFunction("VRP_OnInventoryUpdated", "d", playerid);
 	return 1;
 }
@@ -247,5 +302,7 @@ hook OnPlayerConnect(playerid)
 	{
 		PlayerInventory[playerid][i][slotUsed] = false;
 	}
+	InventoryLoaded[playerid] = false;
+	PendingInventoryItemCount[playerid] = 0;
 	return 1;
 }
