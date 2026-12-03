@@ -54,7 +54,7 @@ stock VRP_AddPhoneContact(playerid, const contactName[], const contactNumber[])
 forward VRP_Intern_OnPhoneContactSaved(playerid, sessionToken, characterId);
 public VRP_Intern_OnPhoneContactSaved(playerid, sessionToken, characterId)
 {
-	new bool:success = (cache_errno() == 0);
+	new bool:success = (mysql_errno(VRP_GetDatabase()) == 0);
 	if (VRP_IsPlayerSessionValid(playerid, sessionToken)
 		&& VRP_IsCharacterLoaded(playerid) && VRP_GetCharacterID(playerid) == characterId)
 	{
@@ -84,7 +84,7 @@ stock bool:VRP_SendPhoneSMS(playerid, const targetNumber[], const message[])
 forward VRP_Internal_OnPhoneSMSStored(playerid, sessionToken, characterId, const senderNumber[], const targetNumber[], const message[]);
 public VRP_Internal_OnPhoneSMSStored(playerid, sessionToken, characterId, const senderNumber[], const targetNumber[], const message[])
 {
-	new bool:success = (cache_errno() == 0);
+	new bool:success = (mysql_errno(VRP_GetDatabase()) == 0);
 	if (success)
 	{
 		new targetId = VRP_GetPlayerByPhoneNumber(targetNumber);
