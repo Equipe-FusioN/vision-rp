@@ -318,6 +318,11 @@ public VRP_OnBankTransferResult(fromPlayer, toPlayer, amount, bool:success)
 	return 1;
 }
 
+public VRP_OnMoneyLaunderingResult(playerid, dirtyAmount, cleanReceived, feeAmount, bool:success)
+{
+	return 1;
+}
+
 public VRP_OnPropertySafeCashChanged(playerid, propId, amount, bool:deposit, bool:success)
 {
 	return 1;
