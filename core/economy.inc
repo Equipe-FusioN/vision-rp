@@ -20,6 +20,7 @@ forward VRP_OnMoneyChanged(playerid, newCash, oldCash, const reason[]);
 forward VRP_OnBankChanged(playerid, newBank, oldBank, const reason[]);
 forward VRP_OnBankStatementFetched(playerid, count);
 forward VRP_OnInvoiceCreated(targetCharId, invoiceId, amount, const title[]);
+forward VRP_OnInvoiceCreationResult(targetCharId, invoiceId, bool:success);
 forward VRP_OnInvoicePaid(playerid, invoiceId, amount);
 forward VRP_OnInvoicePaymentResult(playerid, invoiceId, bool:success);
 forward VRP_OnBankTransferResult(fromPlayer, toPlayer, amount, bool:success);
@@ -456,7 +457,8 @@ stock bool:VRP_GetFetchedTransaction(rowIndex, type[], typeLen = 12, &amount = 0
 // Sistema de Faturas / Multas
 stock VRP_CreateInvoice(targetCharId, senderCharId, amount, const title[])
 {
-	if (amount <= 0) return 0;
+	if (targetCharId <= 0 || senderCharId < 0 || amount <= 0
+		|| !strlen(title) || strlen(title) >= 64) return 0;
 
 	new query[384];
 	mysql_format(VRP_GetDatabase(), query, sizeof(query),
@@ -470,7 +472,14 @@ stock VRP_CreateInvoice(targetCharId, senderCharId, amount, const title[])
 forward VRP_Internal_OnInvoiceInsert(targetCharId, amount, const title[]);
 public VRP_Internal_OnInvoiceInsert(targetCharId, amount, const title[])
 {
-	CallLocalFunction("VRP_OnInvoiceCreated", "ddds", targetCharId, cache_insert_id(), amount, title);
+	new invoiceId = cache_insert_id();
+	if (invoiceId <= 0)
+	{
+		CallLocalFunction("VRP_OnInvoiceCreationResult", "ddd", targetCharId, 0, 0);
+		return 0;
+	}
+	CallLocalFunction("VRP_OnInvoiceCreated", "ddds", targetCharId, invoiceId, amount, title);
+	CallLocalFunction("VRP_OnInvoiceCreationResult", "ddd", targetCharId, invoiceId, 1);
 	return 1;
 }
 
