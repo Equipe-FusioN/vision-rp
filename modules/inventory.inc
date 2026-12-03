@@ -244,6 +244,7 @@ public VRP_Internal_OnInventoryAsyncGiveSaved(playerid, sessionToken, characterI
 	{
 		// O jogador reconectou ao mesmo personagem enquanto a gravação estava pendente.
 		// Releia o slot para não deixar o cache da nova sessão desatualizado.
+		InventoryMutationPending[playerid] = true;
 		new query[192];
 		mysql_format(VRP_GetDatabase(), query, sizeof(query),
 			"SELECT item_name, amount, metadata FROM vrp_character_inventory WHERE character_id = %d AND slot = %d LIMIT 1",
@@ -262,6 +263,7 @@ public VRP_Internal_OnInventoryAsyncGiveReconciled(playerid, sessionToken, chara
 		|| !VRP_IsCharacterLoaded(playerid) || VRP_GetCharacterID(playerid) != characterId
 		|| !VRP_IsInventoryLoaded(playerid) || slot < 0 || slot >= VRP_DEFAULT_INV_SLOTS) return 0;
 
+	InventoryMutationPending[playerid] = false;
 	if (cache_num_rows() == 0)
 	{
 		PlayerInventory[playerid][slot][slotUsed] = false;
