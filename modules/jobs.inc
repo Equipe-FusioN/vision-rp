@@ -29,6 +29,7 @@ static PlayerJobLevel[MAX_PLAYERS][VRP_MAX_JOBS];
 static PlayerJobXP[MAX_PLAYERS][VRP_MAX_JOBS];
 static bool:PlayerJobCoreLoaded[MAX_PLAYERS];
 static bool:PlayerJobStatsLoaded[MAX_PLAYERS];
+static bool:PlayerJobChangePending[MAX_PLAYERS];
 
 forward VRP_OnPlayerJobsLoaded(playerid, characterId);
 stock bool:VRP_IsPlayerJobsLoaded(playerid)
@@ -39,6 +40,7 @@ stock bool:VRP_IsPlayerJobsLoaded(playerid)
 
 // Callbacks Headless para o Gamemode (BRC)
 forward VRP_OnPlayerJobChanged(playerid, newJobId, oldJobId);
+forward VRP_OnPlayerJobChangeResult(playerid, newJobId, oldJobId, bool:success);
 forward VRP_OnJobShiftStarted(playerid, jobId);
 forward VRP_OnJobShiftEnded(playerid, jobId, totalDeliveries);
 forward VRP_OnJobStepUpdated(playerid, jobId, currentStep, totalSteps);
@@ -172,7 +174,7 @@ stock bool:VRP_CompleteJobTask(playerid, customBonus = 0)
 // Definir emprego atual (ex: na Agência de Empregos)
 stock bool:VRP_SetPlayerJob(playerid, jobId)
 {
-	if (!VRP_IsPlayerJobsLoaded(playerid)) return false;
+	if (!VRP_IsPlayerJobsLoaded(playerid) || PlayerJobChangePending[playerid]) return false;
 	if (jobId < 0 || jobId >= VRP_MAX_JOBS) return false;
 	if (jobId > 0 && !RegisteredJobs[jobId][jDefExists]) return false;
 
@@ -183,16 +185,32 @@ stock bool:VRP_SetPlayerJob(playerid, jobId)
 
 	new oldJob = PlayerJobState[playerid][pJobID];
 	PlayerJobState[playerid][pJobID] = jobId;
+	PlayerJobChangePending[playerid] = true;
 
 	new query[160];
 	mysql_format(VRP_GetDatabase(), query, sizeof(query),
 		"UPDATE `vrp_characters` SET `job_id` = %d WHERE `id` = %d",
 		jobId, VRP_GetCharacterID(playerid)
 	);
-	mysql_tquery(VRP_GetDatabase(), query);
-
-	CallLocalFunction("VRP_OnPlayerJobChanged", "ddd", playerid, jobId, oldJob);
+	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnPlayerJobChanged", "dddd",
+		playerid, VRP_GetPlayerSessionToken(playerid), VRP_GetCharacterID(playerid), oldJob);
 	return true;
+}
+
+forward VRP_Internal_OnPlayerJobChanged(playerid, sessionToken, characterId, oldJob);
+public VRP_Internal_OnPlayerJobChanged(playerid, sessionToken, characterId, oldJob)
+{
+	new bool:success = (cache_errno() == 0);
+	if (VRP_IsPlayerSessionValid(playerid, sessionToken)
+		&& VRP_IsCharacterLoaded(playerid) && VRP_GetCharacterID(playerid) == characterId)
+	{
+		PlayerJobChangePending[playerid] = false;
+		new newJob = PlayerJobState[playerid][pJobID];
+		if (!success) PlayerJobState[playerid][pJobID] = oldJob;
+		else CallLocalFunction("VRP_OnPlayerJobChanged", "ddd", playerid, newJob, oldJob);
+		CallLocalFunction("VRP_OnPlayerJobChangeResult", "dddd", playerid, newJob, oldJob, success);
+	}
+	return success;
 }
 
 // Iniciar expediente / turno de trabalho
@@ -314,6 +332,7 @@ hook OnPlayerConnect(playerid)
 	PlayerJobState[playerid] = empty_job;
 	PlayerJobCoreLoaded[playerid] = false;
 	PlayerJobStatsLoaded[playerid] = false;
+	PlayerJobChangePending[playerid] = false;
 
 	for (new i = 0; i < VRP_MAX_JOBS; i++)
 	{
