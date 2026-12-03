@@ -66,7 +66,7 @@ stock VRP_UnbanAccount(targetAccountId)
 	return 1;
 }
 
-// Warns (Advertências na Conta)
+// Warns (AdvertÃªncias na Conta)
 stock VRP_AddAccountWarn(targetAccountId, adminAccountId, const reason[])
 {
 	new query[320];
@@ -78,7 +78,7 @@ stock VRP_AddAccountWarn(targetAccountId, adminAccountId, const reason[])
 	return 1;
 }
 
-// Prisão Administrativa (Admin Jail)
+// PrisÃ£o Administrativa (Admin Jail)
 stock bool:VRP_SetPlayerAdminJail(playerid, seconds, const reason[] = "Rule Violation")
 {
 	if (!VRP_IsCharacterLoaded(playerid) || seconds <= 0) return false;
@@ -164,14 +164,19 @@ hook VRP_OnCharacterLoaded(playerid, characterId)
 		"SELECT `admin_jail_sec` FROM `vrp_characters` WHERE `id` = %d LIMIT 1",
 		characterId
 	);
-	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnAdminJailLoad", "d", playerid);
+	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnAdminJailLoad", "ddd",
+		playerid, VRP_GetPlayerSessionToken(playerid), characterId
+	);
 	return 1;
 }
 
-forward VRP_Internal_OnAdminJailLoad(playerid);
-public VRP_Internal_OnAdminJailLoad(playerid)
+forward VRP_Internal_OnAdminJailLoad(playerid, sessionToken, characterId);
+public VRP_Internal_OnAdminJailLoad(playerid, sessionToken, characterId)
 {
-	if (!IsPlayerConnected(playerid) || cache_num_rows() == 0) return 0;
+	if (!VRP_IsPlayerSessionValid(playerid, sessionToken)
+		|| !VRP_IsCharacterLoaded(playerid)
+		|| VRP_GetCharacterID(playerid) != characterId
+		|| cache_num_rows() == 0) return 0;
 	cache_get_value_name_int(0, "admin_jail_sec", PlayerAdminJailSec[playerid]);
 
 	if (PlayerAdminJailSec[playerid] > 0)
