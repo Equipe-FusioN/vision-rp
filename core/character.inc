@@ -160,7 +160,10 @@ public VRP_Internal_OnCharLoad(playerid, sessionToken, accountId)
 	cache_get_value_name_float(0, "health", CharacterData[playerid][charHealth]);
 	cache_get_value_name_float(0, "armour", CharacterData[playerid][charArmour]);
 
-	if (!SetPlayerName(playerid, CharacterData[playerid][charName]))
+	new currentName[MAX_PLAYER_NAME];
+	GetPlayerName(playerid, currentName, sizeof(currentName));
+	if (strcmp(currentName, CharacterData[playerid][charName], false)
+		&& !SetPlayerName(playerid, CharacterData[playerid][charName]))
 	{
 		CharacterData[playerid][charID] = 0;
 		CharacterData[playerid][charPending] = false;
