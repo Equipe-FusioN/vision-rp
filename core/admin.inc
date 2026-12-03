@@ -143,7 +143,11 @@ stock VRP_CreateReport(playerid, const reason[])
 
 stock bool:VRP_ClaimReport(reportId, adminId)
 {
+	if (!VRP_IsAccountLogged(adminId) || VRP_GetAccountAdminLevel(adminId) <= 0) return false;
 	if (reportId < 0 || reportId >= VRP_MAX_REPORTS || !ReportList[reportId][repActive]) return false;
+	if (ReportList[reportId][repClaimedByID] != INVALID_PLAYER_ID
+		&& ReportList[reportId][repClaimedByID] != adminId) return false;
+
 	ReportList[reportId][repClaimedByID] = adminId;
 	CallLocalFunction("VRP_OnReportClaimed", "dd", reportId, adminId);
 	return true;
@@ -151,7 +155,10 @@ stock bool:VRP_ClaimReport(reportId, adminId)
 
 stock bool:VRP_CloseReport(reportId, adminId = INVALID_PLAYER_ID)
 {
+	if (adminId != INVALID_PLAYER_ID
+		&& (!VRP_IsAccountLogged(adminId) || VRP_GetAccountAdminLevel(adminId) <= 0)) return false;
 	if (reportId < 0 || reportId >= VRP_MAX_REPORTS || !ReportList[reportId][repActive]) return false;
+
 	ReportList[reportId][repActive] = false;
 	CallLocalFunction("VRP_OnReportClosed", "dd", reportId, adminId);
 	return true;
