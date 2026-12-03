@@ -115,6 +115,8 @@ O VRP utiliza uma relação **1:1**: uma conta possui no máximo um personagem. 
 
 O framework fornece operações headless para o gamemode integrar ao fluxo que desejar:
 
+As APIs de moderação que recebem apenas IDs de conta/personagem são operações de backend: o gamemode deve validar o nível, o estado de serviço e a identidade do administrador antes de chamá-las. O framework não cria comandos administrativos nem decide quem pode executar as ações do servidor. As operações de reivindicar/fechar reports validam internamente a conta e o nível administrativo do jogador informado.
+
 - `VRP_CheckAccount(playerid, username)` consulta se a conta existe e responde em `VRP_OnAccountChecked`.
 - `VRP_RegisterAccount(playerid, username, password, email)` registra a conta e dispara `VRP_OnAccountRegistered` e `VRP_OnAccountLogged` em caso de sucesso.
 - `VRP_LoginAccount(playerid, username, password)` autentica a conta sem expor o hash bcrypt ao gamemode.
