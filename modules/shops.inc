@@ -113,8 +113,8 @@ stock VRP_BuyShopItem(playerid, shopId, slot, amount = 1, bool:useBank = false)
 	{
 		mysql_format(VRP_GetDatabase(), query, sizeof(query),
 			"SELECT id FROM vrp_characters WHERE id = %d", characterId);
-		mysql_tquery(VRP_GetDatabase(), query, "VRP_Intern_OnFreeShopPurchCheck", "dddddddds",
-			playerid, VRP_GetPlayerSessionToken(playerid), characterId, shopId, slot, amount, totalPrice, useBank, ShopItemNames[shopId][slot]);
+		mysql_tquery(VRP_GetDatabase(), query, "VRP_Intern_OnFreeShopPurchCheck", "ddddddds",
+			playerid, VRP_GetPlayerSessionToken(playerid), characterId, shopId, amount, totalPrice, useBank, ShopItemNames[shopId][slot]);
 		return 1;
 	}
 
@@ -130,13 +130,13 @@ stock VRP_BuyShopItem(playerid, shopId, slot, amount = 1, bool:useBank = false)
 			"UPDATE vrp_characters SET cash = cash - %d WHERE id = %d AND cash >= %d",
 			totalPrice, characterId, totalPrice);
 	}
-	mysql_tquery(VRP_GetDatabase(), query, "VRP_Intern_OnShopPurchaseDebit", "dddddddds",
-		playerid, VRP_GetPlayerSessionToken(playerid), characterId, shopId, slot, amount, totalPrice, useBank, ShopItemNames[shopId][slot]);
+	mysql_tquery(VRP_GetDatabase(), query, "VRP_Intern_OnShopPurchaseDebit", "ddddddds",
+		playerid, VRP_GetPlayerSessionToken(playerid), characterId, shopId, amount, totalPrice, useBank, ShopItemNames[shopId][slot]);
 	return 1;
 }
 
-forward VRP_Intern_OnFreeShopPurchCheck(playerid, sessionToken, characterId, shopId, slot, amount, totalPrice, bool:useBank, const itemName[]);
-public VRP_Intern_OnFreeShopPurchCheck(playerid, sessionToken, characterId, shopId, slot, amount, totalPrice, bool:useBank, const itemName[])
+forward VRP_Intern_OnFreeShopPurchCheck(playerid, sessionToken, characterId, shopId, amount, totalPrice, bool:useBank, const itemName[]);
+public VRP_Intern_OnFreeShopPurchCheck(playerid, sessionToken, characterId, shopId, amount, totalPrice, bool:useBank, const itemName[])
 {
 	if (cache_num_rows() != 1)
 	{
@@ -155,8 +155,8 @@ public VRP_Intern_OnFreeShopPurchCheck(playerid, sessionToken, characterId, shop
 	return 1;
 }
 
-forward VRP_Intern_OnShopPurchaseDebit(playerid, sessionToken, characterId, shopId, slot, amount, totalPrice, bool:useBank, const itemName[]);
-public VRP_Intern_OnShopPurchaseDebit(playerid, sessionToken, characterId, shopId, slot, amount, totalPrice, bool:useBank, const itemName[])
+forward VRP_Intern_OnShopPurchaseDebit(playerid, sessionToken, characterId, shopId, amount, totalPrice, bool:useBank, const itemName[]);
+public VRP_Intern_OnShopPurchaseDebit(playerid, sessionToken, characterId, shopId, amount, totalPrice, bool:useBank, const itemName[])
 {
 	if (cache_affected_rows() <= 0)
 	{
