@@ -151,7 +151,7 @@ public VRP_Intern_OnFreeShopPurchCheck(playerid, sessionToken, characterId, shop
 		if (ShopPendingSessionToken[playerid] == sessionToken) ShopPurchasePending[playerid] = false;
 		return 0;
 	}
-	VRP_Intern_CompleteShopPurchase(playerid, sessionToken, characterId, shopId, slot, amount, totalPrice, useBank, itemName);
+	VRP_Intern_CompleteShopPurchase(playerid, sessionToken, characterId, shopId, amount, totalPrice, useBank, itemName);
 	return 1;
 }
 
@@ -188,7 +188,7 @@ public VRP_Intern_OnShopPurchaseDebit(playerid, sessionToken, characterId, shopI
 	return 1;
 }
 
-static stock VRP_Intern_CompleteShopPurchase(playerid, sessionToken, characterId, shopId, slot, amount, totalPrice, bool:useBank, const itemName[])
+static stock VRP_Intern_CompleteShopPurchase(playerid, sessionToken, characterId, shopId, amount, totalPrice, bool:useBank, const itemName[])
 {
 	if (!VRP_IsPlayerSessionValid(playerid, sessionToken)
 		|| !VRP_IsCharacterLoaded(playerid) || VRP_GetCharacterID(playerid) != characterId) return 0;
