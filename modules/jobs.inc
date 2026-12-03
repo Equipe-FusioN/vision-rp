@@ -369,8 +369,12 @@ stock bool:VRP_AdvanceJobStep(playerid)
 
 	if (PlayerJobState[playerid][pJobStep] > PlayerJobState[playerid][pJobTotalSteps])
 	{
-		// Concluiu todas as etapas da tarefa/rota atual e reinicia o ciclo para a próxima entrega
-		VRP_CompleteJobTask(playerid);
+		// Só reinicia o ciclo quando a persistência da conclusão foi enfileirada.
+		if (!VRP_CompleteJobTask(playerid))
+		{
+			PlayerJobState[playerid][pJobStep] = PlayerJobState[playerid][pJobTotalSteps];
+			return false;
+		}
 		PlayerJobState[playerid][pJobStep] = 1;
 	}
 
