@@ -62,11 +62,22 @@ static stock bool:VRP_Internal_HasRecipeIngredients(playerid, recipeId)
 {
 	for (new i = 0; i < CraftRecipes[recipeId][recIngredientCount]; i++)
 	{
-		new requiredAmount = CraftRecipes[recipeId][recIngAmount][i];
+		new bool:alreadyChecked = false;
 		for (new previous = 0; previous < i; previous++)
 		{
 			if (!strcmp(CraftRecipeIngItem[recipeId][previous], CraftRecipeIngItem[recipeId][i], false))
-				requiredAmount += CraftRecipes[recipeId][recIngAmount][previous];
+			{
+				alreadyChecked = true;
+				break;
+			}
+		}
+		if (alreadyChecked) continue;
+
+		new requiredAmount = 0;
+		for (new itemIndex = 0; itemIndex < CraftRecipes[recipeId][recIngredientCount]; itemIndex++)
+		{
+			if (!strcmp(CraftRecipeIngItem[recipeId][itemIndex], CraftRecipeIngItem[recipeId][i], false))
+				requiredAmount += CraftRecipes[recipeId][recIngAmount][itemIndex];
 		}
 		if (!VRP_HasItem(playerid, CraftRecipeIngItem[recipeId][i], requiredAmount)) return false;
 	}
@@ -77,12 +88,24 @@ static stock bool:VRP_Internal_ConsumeRecipeIngredients(playerid, recipeId)
 {
 	for (new i = 0; i < CraftRecipes[recipeId][recIngredientCount]; i++)
 	{
-		new requiredAmount = CraftRecipes[recipeId][recIngAmount][i];
+		new bool:alreadyConsumed = false;
 		for (new previous = 0; previous < i; previous++)
 		{
 			if (!strcmp(CraftRecipeIngItem[recipeId][previous], CraftRecipeIngItem[recipeId][i], false))
-				requiredAmount += CraftRecipes[recipeId][recIngAmount][previous];
+			{
+				alreadyConsumed = true;
+				break;
+			}
 		}
+		if (alreadyConsumed) continue;
+
+		new requiredAmount = 0;
+		for (new itemIndex = 0; itemIndex < CraftRecipes[recipeId][recIngredientCount]; itemIndex++)
+		{
+			if (!strcmp(CraftRecipeIngItem[recipeId][itemIndex], CraftRecipeIngItem[recipeId][i], false))
+				requiredAmount += CraftRecipes[recipeId][recIngAmount][itemIndex];
+		}
+
 		for (new slot = 0; slot < VRP_DEFAULT_INV_SLOTS && requiredAmount > 0; slot++)
 		{
 			new slotItem[32], slotAmount;
