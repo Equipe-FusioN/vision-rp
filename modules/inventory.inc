@@ -119,6 +119,7 @@ stock bool:VRP_GiveItem(playerid, const itemName[], amount = 1, const metadata[]
 		{
 			if (PlayerInventory[playerid][i][slotUsed] && PlayerInventory[playerid][i][slotItemId] == itemId && PlayerInventory[playerid][i][slotMetadata][0] == '\0')
 			{
+				if (PlayerInventory[playerid][i][slotAmount] > (2147483647 - amount)) return false;
 				PlayerInventory[playerid][i][slotAmount] += amount;
 				VRP_Internal_SaveSlot(playerid, i);
 				CallLocalFunction("VRP_OnInventoryUpdated", "d", playerid);
@@ -263,7 +264,7 @@ public VRP_Internal_OnInvLoaded(playerid, sessionToken, characterId)
 		cache_get_value_name(i, "metadata", meta, sizeof(meta));
 
 		new itemId = VRP_GetItemIdByName(name);
-		if (slot >= 0 && slot < VRP_DEFAULT_INV_SLOTS && itemId != -1)
+		if (slot >= 0 && slot < VRP_DEFAULT_INV_SLOTS && itemId != -1 && amount > 0)
 		{
 			PlayerInventory[playerid][slot][slotUsed] = true;
 			PlayerInventory[playerid][slot][slotItemId] = itemId;
