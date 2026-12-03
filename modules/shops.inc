@@ -17,6 +17,15 @@ enum E_VRP_SHOP_DEF
 static RegisteredShops[VRP_MAX_SHOPS][E_VRP_SHOP_DEF];
 static ShopItemNames[VRP_MAX_SHOPS][VRP_MAX_SHOP_ITEMS][32];
 static bool:ShopPurchasePending[MAX_PLAYERS];
+static ShopPurchaseSequence[MAX_PLAYERS];
+static ShopPendingRequestId[MAX_PLAYERS];
+static ShopPendingSessionToken[MAX_PLAYERS];
+static ShopPendingCharacterId[MAX_PLAYERS];
+static ShopPendingShopId[MAX_PLAYERS];
+static ShopPendingAmount[MAX_PLAYERS];
+static ShopPendingPrice[MAX_PLAYERS];
+static bool:ShopPendingUseBank[MAX_PLAYERS];
+static ShopPendingItemName[MAX_PLAYERS][32];
 
 forward VRP_OnShopItemPurchased(playerid, shopId, const itemName[], amount, totalPrice);
 forward VRP_OnShopItemPurchaseResult(playerid, shopId, const itemName[], amount, totalPrice, bool:success);
@@ -88,6 +97,16 @@ stock VRP_BuyShopItem(playerid, shopId, slot, amount = 1, bool:useBank = false)
 	if ((useBank ? VRP_GetBank(playerid) : VRP_GetCash(playerid)) < totalPrice) return -1;
 
 	ShopPurchasePending[playerid] = true;
+	ShopPurchaseSequence[playerid]++;
+	if (ShopPurchaseSequence[playerid] <= 0) ShopPurchaseSequence[playerid] = 1;
+	ShopPendingRequestId[playerid] = ShopPurchaseSequence[playerid];
+	ShopPendingSessionToken[playerid] = VRP_GetPlayerSessionToken(playerid);
+	ShopPendingCharacterId[playerid] = VRP_GetCharacterID(playerid);
+	ShopPendingShopId[playerid] = shopId;
+	ShopPendingAmount[playerid] = amount;
+	ShopPendingPrice[playerid] = totalPrice;
+	ShopPendingUseBank[playerid] = useBank;
+	format(ShopPendingItemName[playerid], 32, "%s", ShopItemNames[shopId][slot]);
 	new characterId = VRP_GetCharacterID(playerid);
 	new query[256];
 	if (totalPrice == 0)
@@ -121,11 +140,9 @@ public VRP_Internal_OnFreeShopPurchaseChecked(playerid, sessionToken, characterI
 {
 	if (cache_num_rows() != 1)
 	{
+		if (ShopPendingSessionToken[playerid] == sessionToken) ShopPurchasePending[playerid] = false;
 		if (VRP_IsPlayerSessionValid(playerid, sessionToken))
-		{
-			ShopPurchasePending[playerid] = false;
 			CallLocalFunction("VRP_OnShopItemPurchaseResult", "ddsddd", playerid, shopId, itemName, amount, totalPrice, 0);
-		}
 		return 0;
 	}
 	if (!VRP_IsPlayerSessionValid(playerid, sessionToken)
@@ -173,14 +190,42 @@ static stock VRP_Internal_CompleteShopPurchase(playerid, sessionToken, character
 {
 	if (!VRP_IsPlayerSessionValid(playerid, sessionToken)
 		|| !VRP_IsCharacterLoaded(playerid) || VRP_GetCharacterID(playerid) != characterId) return 0;
-	if (!VRP_GiveItem(playerid, itemName, amount))
+	if (!VRP_GiveItemAsync(playerid, itemName, amount, "", ShopPendingRequestId[playerid]))
 	{
 		VRP_Internal_RefundShopPurchase(characterId, totalPrice, useBank, playerid, sessionToken, shopId, amount, itemName);
 		return 0;
 	}
-	ShopPurchasePending[playerid] = false;
-	CallLocalFunction("VRP_OnShopItemPurchased", "ddsdd", playerid, shopId, itemName, amount, totalPrice);
-	CallLocalFunction("VRP_OnShopItemPurchaseResult", "ddsddd", playerid, shopId, itemName, amount, totalPrice, 1);
+	return 1;
+}
+
+hook VRP_OnInventoryAsyncGiveResult(playerid, requestId, sessionToken, characterId, bool:success)
+{
+	if (playerid < 0 || playerid >= MAX_PLAYERS
+		|| !ShopPurchasePending[playerid]
+		|| ShopPendingRequestId[playerid] != requestId
+		|| ShopPendingSessionToken[playerid] != sessionToken
+		|| ShopPendingCharacterId[playerid] != characterId) return 1;
+
+	new shopId = ShopPendingShopId[playerid];
+	new amount = ShopPendingAmount[playerid];
+	new totalPrice = ShopPendingPrice[playerid];
+	new bool:useBank = ShopPendingUseBank[playerid];
+	new itemName[32];
+	format(itemName, sizeof(itemName), "%s", ShopPendingItemName[playerid]);
+
+	if (success)
+	{
+		ShopPurchasePending[playerid] = false;
+		if (VRP_IsPlayerSessionValid(playerid, sessionToken)
+			&& VRP_IsCharacterLoaded(playerid) && VRP_GetCharacterID(playerid) == characterId)
+		{
+			CallLocalFunction("VRP_OnShopItemPurchased", "ddsdd", playerid, shopId, itemName, amount, totalPrice);
+			CallLocalFunction("VRP_OnShopItemPurchaseResult", "ddsddd", playerid, shopId, itemName, amount, totalPrice, 1);
+		}
+		return 1;
+	}
+
+	VRP_Internal_RefundShopPurchase(characterId, totalPrice, useBank, playerid, sessionToken, shopId, amount, itemName);
 	return 1;
 }
 
@@ -188,7 +233,9 @@ static stock VRP_Internal_RefundShopPurchase(characterId, totalPrice, bool:useBa
 {
 	if (totalPrice <= 0)
 	{
-		if (VRP_IsPlayerSessionValid(playerid, sessionToken)) ShopPurchasePending[playerid] = false;
+		if (ShopPendingSessionToken[playerid] == sessionToken) ShopPurchasePending[playerid] = false;
+		if (VRP_IsPlayerSessionValid(playerid, sessionToken))
+			CallLocalFunction("VRP_OnShopItemPurchaseResult", "ddsddd", playerid, shopId, itemName, amount, totalPrice, 0);
 		return 1;
 	}
 	new query[192];
@@ -223,22 +270,9 @@ public VRP_Internal_OnShopPurchaseRefunded(playerid, sessionToken, characterId, 
 		else
 			VRP_ApplyCashBalanceUpdate(playerid, VRP_GetCash(playerid) + totalPrice, "Shop Purchase Refund");
 	}
+	if (ShopPendingSessionToken[playerid] == sessionToken) ShopPurchasePending[playerid] = false;
 	if (VRP_IsPlayerSessionValid(playerid, sessionToken))
-	{
-		ShopPurchasePending[playerid] = false;
 		CallLocalFunction("VRP_OnShopItemPurchaseResult", "ddsddd", playerid, shopId, itemName, amount, totalPrice, 0);
-	}
 	return refunded;
 }
 
-hook OnPlayerConnect(playerid)
-{
-	ShopPurchasePending[playerid] = false;
-	return 1;
-}
-
-hook OnPlayerDisconnect(playerid, reason)
-{
-	ShopPurchasePending[playerid] = false;
-	return 1;
-}
