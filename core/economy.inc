@@ -167,16 +167,17 @@ stock bool:VRP_TakeBank(playerid, amount, const reason[] = "Bank Withdraw")
 forward VRP_Internal_OnBankMutationUpdated(playerid, sessionToken, characterId, amount, oldBank, bool:isCredit, const reason[]);
 public VRP_Internal_OnBankMutationUpdated(playerid, sessionToken, characterId, amount, oldBank, bool:isCredit, const reason[])
 {
-	if (!VRP_IsPlayerSessionValid(playerid, sessionToken)
-		|| !VRP_IsCharacterLoaded(playerid)
-		|| VRP_GetCharacterID(playerid) != characterId
-		|| !VRP_IsEconomyLoaded(playerid)) return 0;
-
 	if (cache_affected_rows() <= 0)
 	{
-		new currentBank = EconomyData[playerid][ecoBank];
-		new restoredBank = isCredit ? (currentBank - amount) : (currentBank + amount);
-		VRP_ApplyBankBalanceUpdateFrom(playerid, restoredBank, currentBank, "Bank Operation Failed");
+		if (VRP_IsPlayerSessionValid(playerid, sessionToken)
+			&& VRP_IsCharacterLoaded(playerid)
+			&& VRP_GetCharacterID(playerid) == characterId
+			&& VRP_IsEconomyLoaded(playerid))
+		{
+			new currentBank = EconomyData[playerid][ecoBank];
+			new restoredBank = isCredit ? (currentBank - amount) : (currentBank + amount);
+			VRP_ApplyBankBalanceUpdateFrom(playerid, restoredBank, currentBank, "Bank Operation Failed");
+		}
 		return 0;
 	}
 
@@ -184,6 +185,11 @@ public VRP_Internal_OnBankMutationUpdated(playerid, sessionToken, characterId, a
 		VRP_Internal_LogBankTx(characterId, "credit", amount, reason);
 	else
 		VRP_Internal_LogBankTx(characterId, "debit", amount, reason);
+
+	if (!VRP_IsPlayerSessionValid(playerid, sessionToken)
+		|| !VRP_IsCharacterLoaded(playerid)
+		|| VRP_GetCharacterID(playerid) != characterId
+		|| !VRP_IsEconomyLoaded(playerid)) return 1;
 
 	VRP_ApplyBankBalanceUpdateFrom(playerid, EconomyData[playerid][ecoBank], oldBank, reason);
 	return 1;
