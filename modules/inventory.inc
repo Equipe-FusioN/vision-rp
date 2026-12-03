@@ -308,13 +308,13 @@ stock bool:VRP_Internal_BeginExternalItemTransfer(playerid, const itemName[], am
 
 	targetSlot = -1;
 	merge = false;
-	if (RegisteredItems[itemId][defStackable] && metadata[0] == '\\0')
+	if (RegisteredItems[itemId][defStackable] && metadata[0] == 0)
 	{
 		for (new slot = 0; slot < VRP_DEFAULT_INV_SLOTS; slot++)
 		{
 			if (PlayerInventory[playerid][slot][slotUsed]
 				&& PlayerInventory[playerid][slot][slotItemId] == itemId
-				&& PlayerInventory[playerid][slot][slotMetadata][0] == '\\0')
+				&& PlayerInventory[playerid][slot][slotMetadata][0] == 0)
 			{
 				if (PlayerInventory[playerid][slot][slotAmount] > (2147483647 - amount)) return false;
 				targetSlot = slot;
