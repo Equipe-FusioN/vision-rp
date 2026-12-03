@@ -91,7 +91,7 @@ stock VRP_SetPlayerDuty(playerid, bool:onDuty)
 	return 1;
 }
 
-// Timer de Sal·rio Autom·tico
+// Timer de Sal√°rio Autom√°tico
 ptask VRP_PaycheckTask[VRP_PAYCHECK_INTERVAL](playerid)
 {
 	if (!VRP_IsCharacterLoaded(playerid) || !PlayerOnDuty[playerid]) return;
@@ -117,14 +117,17 @@ hook VRP_OnCharacterLoaded(playerid, characterId)
 		"SELECT `faction_id`, `faction_rank` FROM `vrp_characters` WHERE `id` = %d LIMIT 1",
 		characterId
 	);
-	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnFacLoaded", "d", playerid);
+	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnFacLoaded", "ddd", playerid, VRP_GetPlayerSessionToken(playerid), characterId);
 	return 1;
 }
 
-forward VRP_Internal_OnFacLoaded(playerid);
-public VRP_Internal_OnFacLoaded(playerid)
+forward VRP_Internal_OnFacLoaded(playerid, sessionToken, characterId);
+public VRP_Internal_OnFacLoaded(playerid, sessionToken, characterId)
 {
-	if (!IsPlayerConnected(playerid) || cache_num_rows() == 0) return 0;
+	if (!VRP_IsPlayerSessionValid(playerid, sessionToken)
+		|| !VRP_IsCharacterLoaded(playerid)
+		|| VRP_GetCharacterID(playerid) != characterId
+		|| cache_num_rows() == 0) return 0;
 
 	new facId, rank;
 	cache_get_value_name_int(0, "faction_id", facId);
