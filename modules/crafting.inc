@@ -28,7 +28,8 @@ forward VRP_OnCraftCancelled(playerid, recipeId);
 
 stock VRP_RegisterRecipe(const recipeName[], const resultItem[], resultAmount = 1, craftTimeMs = 5000)
 {
-	if (resultAmount <= 0 || craftTimeMs <= 0) return -1;
+	if (!strlen(recipeName) || VRP_GetItemIdByName(resultItem) == -1
+		|| resultAmount <= 0 || craftTimeMs <= 0) return -1;
 	for (new i = 0; i < VRP_MAX_CRAFT_RECIPES; i++)
 	{
 		if (!CraftRecipes[i][recExists])
@@ -47,7 +48,8 @@ stock VRP_RegisterRecipe(const recipeName[], const resultItem[], resultAmount = 
 
 stock bool:VRP_AddRecipeIngredient(recipeId, const itemName[], amount = 1)
 {
-	if (recipeId < 0 || recipeId >= VRP_MAX_CRAFT_RECIPES || !CraftRecipes[recipeId][recExists] || amount <= 0) return false;
+	if (recipeId < 0 || recipeId >= VRP_MAX_CRAFT_RECIPES || !CraftRecipes[recipeId][recExists]
+		|| VRP_GetItemIdByName(itemName) == -1 || amount <= 0) return false;
 
 	new idx = CraftRecipes[recipeId][recIngredientCount];
 	if (idx >= VRP_MAX_RECIPE_INGREDIENTS) return false;
