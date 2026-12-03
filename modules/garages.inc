@@ -24,6 +24,7 @@ static RegisteredGarages[VRP_MAX_GARAGES][E_VRP_GARAGE_DEF];
 forward VRP_OnGarageVehiclesFetched(playerid, garageId, count);
 forward VRP_OnVehicleImpounded(vehDbId, officerCharId, fineAmount, const reason[]);
 forward VRP_OnVehReleasedFromImpound(playerid, vehDbId, finePaid);
+forward VRP_OnVehicleReleaseResult(playerid, vehDbId, bool:success);
 
 stock VRP_RegisterGarage(const name[], type, Float:x, Float:y, Float:z, Float:spawnX, Float:spawnY, Float:spawnZ, Float:spawnA, factionId = 0)
 {
