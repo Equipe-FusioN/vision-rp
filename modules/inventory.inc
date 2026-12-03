@@ -240,6 +240,7 @@ public VRP_Internal_OnInventoryAsyncGiveSaved(playerid, sessionToken, characterI
 			format(PlayerInventory[playerid][slot][slotMetadata], 128, "%s", oldMetadata);
 		}
 		CallLocalFunction("VRP_OnInventoryUpdated", "d", playerid);
+		VRP_Internal_ProcessPendingItems(playerid);
 	}
 	else if (success && VRP_IsCharacterLoaded(playerid)
 		&& VRP_GetCharacterID(playerid) == characterId && VRP_IsInventoryLoaded(playerid))
