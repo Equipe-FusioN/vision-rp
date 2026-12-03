@@ -337,7 +337,9 @@ stock bool:VRP_ToggleVehicleLock(vrpVehId)
 // Porta-Malas API
 stock bool:VRP_PutItemInTrunk(vrpVehId, const itemName[], amount = 1, const metadata[] = "")
 {
-	if (!Iter_Contains(VRP_SpawnedVehicles, vrpVehId) || amount <= 0) return false;
+	if (!Iter_Contains(VRP_SpawnedVehicles, vrpVehId) || amount <= 0
+		|| VRP_GetItemIdByName(itemName) == -1 || strlen(itemName) >= 32
+		|| strlen(metadata) >= 128) return false;
 
 	for (new i = 0; i < VRP_VEHICLE_TRUNK_SLOTS; i++)
 	{
