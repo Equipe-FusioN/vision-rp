@@ -59,6 +59,7 @@ stock VRP_SetHunger(playerid, Float:value)
 	StatusData[playerid][statHunger] = VRP_Internal_FloatClamp(value, 0.0, 100.0);
 	CallLocalFunction("VRP_OnStatusUpdated", "dfff", playerid, StatusData[playerid][statHunger], StatusData[playerid][statThirst], StatusData[playerid][statStress]);
 	if (StatusData[playerid][statHunger] <= 0.0) CallLocalFunction("VRP_OnStatusCritical", "ds", playerid, "hunger");
+	return 1;
 }
 
 stock VRP_SetThirst(playerid, Float:value)
@@ -67,6 +68,7 @@ stock VRP_SetThirst(playerid, Float:value)
 	StatusData[playerid][statThirst] = VRP_Internal_FloatClamp(value, 0.0, 100.0);
 	CallLocalFunction("VRP_OnStatusUpdated", "dfff", playerid, StatusData[playerid][statHunger], StatusData[playerid][statThirst], StatusData[playerid][statStress]);
 	if (StatusData[playerid][statThirst] <= 0.0) CallLocalFunction("VRP_OnStatusCritical", "ds", playerid, "thirst");
+	return 1;
 }
 
 stock VRP_SetStress(playerid, Float:value)
@@ -75,6 +77,7 @@ stock VRP_SetStress(playerid, Float:value)
 	StatusData[playerid][statStress] = VRP_Internal_FloatClamp(value, 0.0, 100.0);
 	CallLocalFunction("VRP_OnStatusUpdated", "dfff", playerid, StatusData[playerid][statHunger], StatusData[playerid][statThirst], StatusData[playerid][statStress]);
 	if (StatusData[playerid][statStress] >= 100.0) CallLocalFunction("VRP_OnStatusCritical", "ds", playerid, "stress");
+	return 1;
 }
 
 ptask VRP_StatusDecayTask[VRP_STATUS_TICK_INTERVAL](playerid)
@@ -133,7 +136,7 @@ hook VRP_OnCharSaveQueue(playerid, characterId)
 forward VRP_Internal_OnStatusSaved(playerid, sessionToken, characterId);
 public VRP_Internal_OnStatusSaved(playerid, sessionToken, characterId)
 {
-	new bool:success = (cache_errno() == 0);
+	new bool:success = (mysql_errno(VRP_GetDatabase()) == 0);
 	if (VRP_IsPlayerSessionValid(playerid, sessionToken)
 		&& VRP_IsCharacterLoaded(playerid) && VRP_GetCharacterID(playerid) == characterId)
 	{
