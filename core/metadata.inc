@@ -100,14 +100,18 @@ hook VRP_OnCharacterLoaded(playerid, characterId)
 		"SELECT `meta_key`, `meta_value` FROM `vrp_character_metadata` WHERE `character_id` = %d LIMIT %d",
 		characterId, VRP_MAX_METADATA_KEYS
 	);
-	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnMetaLoaded", "d", playerid);
+	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnMetaLoaded", "ddd",
+		playerid, VRP_GetPlayerSessionToken(playerid), characterId
+	);
 	return 1;
 }
 
-forward VRP_Internal_OnMetaLoaded(playerid);
-public VRP_Internal_OnMetaLoaded(playerid)
+forward VRP_Internal_OnMetaLoaded(playerid, sessionToken, characterId);
+public VRP_Internal_OnMetaLoaded(playerid, sessionToken, characterId)
 {
-	if (!IsPlayerConnected(playerid)) return 0;
+	if (!VRP_IsPlayerSessionValid(playerid, sessionToken)
+		|| !VRP_IsCharacterLoaded(playerid)
+		|| VRP_GetCharacterID(playerid) != characterId) return 0;
 
 	new rows = cache_num_rows();
 	for (new i = 0; i < rows && i < VRP_MAX_METADATA_KEYS; i++)
