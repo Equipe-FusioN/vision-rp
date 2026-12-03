@@ -175,7 +175,7 @@ stock VRP_LoginAccount(playerid, const username[], const password[])
 	AccountData[playerid][accPending] = true;
 	new query[320];
 	mysql_format(VRP_GetDatabase(), query, sizeof(query),
-		"SELECT id, password_hash, admin_level, vip_level, is_banned, ban_expires_at "
+		"SELECT id, username, password_hash, admin_level, vip_level, is_banned, ban_expires_at "
 		"FROM vrp_accounts WHERE username = '%e' LIMIT 1",
 		username
 	);
@@ -223,7 +223,7 @@ public VRP_Internal_OnAccountFetch(playerid, const username[], const password[],
 	cache_get_value_name_int(0, "id", AccountData[playerid][accPendingID]);
 	cache_get_value_name_int(0, "admin_level", AccountData[playerid][accPendingAdminLevel]);
 	cache_get_value_name_int(0, "vip_level", AccountData[playerid][accPendingVipLevel]);
-	format(AccountData[playerid][accUsername], MAX_PLAYER_NAME, "%s", username);
+	cache_get_value_name(0, "username", AccountData[playerid][accUsername], MAX_PLAYER_NAME);
 	AccountData[playerid][accPending] = true;
 
 	new hash[BCRYPT_HASH_LENGTH];
