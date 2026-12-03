@@ -66,14 +66,19 @@ hook VRP_OnCharacterLoaded(playerid, characterId)
 		"SELECT `hunger`, `thirst`, `stress` FROM `vrp_characters` WHERE `id` = %d LIMIT 1",
 		characterId
 	);
-	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnStatusLoaded", "d", playerid);
+	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnStatusLoaded", "ddd",
+		playerid, VRP_GetPlayerSessionToken(playerid), characterId
+	);
 	return 1;
 }
 
-forward VRP_Internal_OnStatusLoaded(playerid);
-public VRP_Internal_OnStatusLoaded(playerid)
+forward VRP_Internal_OnStatusLoaded(playerid, sessionToken, characterId);
+public VRP_Internal_OnStatusLoaded(playerid, sessionToken, characterId)
 {
-	if (!IsPlayerConnected(playerid) || cache_num_rows() == 0) return 0;
+	if (!VRP_IsPlayerSessionValid(playerid, sessionToken)
+		|| !VRP_IsCharacterLoaded(playerid)
+		|| VRP_GetCharacterID(playerid) != characterId
+		|| cache_num_rows() == 0) return 0;
 
 	cache_get_value_name_float(0, "hunger", StatusData[playerid][statHunger]);
 	cache_get_value_name_float(0, "thirst", StatusData[playerid][statThirst]);
@@ -91,5 +96,13 @@ hook VRP_OnCharacterSaved(playerid, characterId)
 		StatusData[playerid][statHunger], StatusData[playerid][statThirst], StatusData[playerid][statStress], characterId
 	);
 	mysql_tquery(VRP_GetDatabase(), query);
+	return 1;
+}
+
+hook OnPlayerConnect(playerid)
+{
+	StatusData[playerid][statHunger] = 100.0;
+	StatusData[playerid][statThirst] = 100.0;
+	StatusData[playerid][statStress] = 0.0;
 	return 1;
 }
