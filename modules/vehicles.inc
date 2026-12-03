@@ -46,6 +46,7 @@ forward VRP_OnVehiclePurchaseFailed(playerid);
 forward VRP_OnVehicleSpawned(vrpVehId, gameVehId);
 forward VRP_OnVehicleDespawned(vrpVehId);
 forward VRP_OnVehicleSaveResult(vrpVehId, bool:success);
+forward VRP_OnVehicleTrunkMutationResult(vrpVehId, slot, bool:success);
 forward VRP_OnVehicleLockChanged(vrpVehId, bool:locked);
 forward VRP_OnVehicleFuelUpdated(vrpVehId, gameVehId, Float:fuel);
 forward VRP_OnVehicleTrunkLoaded(vrpVehId, gameVehId);
@@ -431,6 +432,7 @@ public VRP_Internal_OnTrunkMutationSaved(vehicleDbId, slot, oldAmount, const ite
 	{
 		if (VehicleData[i][vehDbID] != vehicleDbId) continue;
 		VehicleTrunkMutationPending[i] = false;
+		CallLocalFunction("VRP_OnVehicleTrunkMutationResult", "ddd", i, slot, success);
 		if (!success && slot >= 0 && slot < VRP_VEHICLE_TRUNK_SLOTS)
 		{
 			if (oldAmount == 0)
