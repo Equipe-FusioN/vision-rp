@@ -38,6 +38,7 @@ new Iterator:VRP_SpawnedVehicles<VRP_MAX_OWNED_VEHICLES>;
 
 // Callbacks Headless
 forward VRP_OnVehiclePurchased(playerid, vehDbId, const plate[]);
+forward VRP_OnVehiclePurchaseFailed(playerid);
 forward VRP_OnVehicleSpawned(vrpVehId, gameVehId);
 forward VRP_OnVehicleDespawned(vrpVehId);
 forward VRP_OnVehicleLockChanged(vrpVehId, bool:locked);
@@ -112,7 +113,9 @@ stock bool:VRP_HasVehicleKey(playerid, vrpVehId)
 // Criar novo veículo no banco
 stock VRP_CreateOwnedVehicle(playerid, model, const plate[], color1 = 1, color2 = 1)
 {
-	if (!VRP_IsCharacterLoaded(playerid)) return 0;
+	if (!VRP_IsCharacterLoaded(playerid) || model < 400 || model > 611
+		|| !strlen(plate) || strlen(plate) >= 12
+		|| color1 < 0 || color1 > 255 || color2 < 0 || color2 > 255) return 0;
 
 	new query[384];
 	mysql_format(VRP_GetDatabase(), query, sizeof(query),
@@ -132,6 +135,11 @@ public VRP_Internal_OnVehCreated(playerid, const plate[], sessionToken, characte
 		|| !VRP_IsCharacterLoaded(playerid)
 		|| VRP_GetCharacterID(playerid) != characterId) return 0;
 	new vehDbId = cache_insert_id();
+	if (vehDbId <= 0)
+	{
+		CallLocalFunction("VRP_OnVehiclePurchaseFailed", "d", playerid);
+		return 1;
+	}
 
 	new meta[32];
 	format(meta, sizeof(meta), "plate:%s", plate);
@@ -144,6 +152,8 @@ public VRP_Internal_OnVehCreated(playerid, const plate[], sessionToken, characte
 // Spawnar veículo da garagem pelo ID do banco
 stock VRP_SpawnOwnedVehicle(vehDbId, Float:x, Float:y, Float:z, Float:a)
 {
+	if (vehDbId <= 0) return -1;
+
 	new slot = -1;
 	for (new i = 0; i < VRP_MAX_OWNED_VEHICLES; i++)
 	{
