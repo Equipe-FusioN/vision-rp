@@ -447,42 +447,16 @@ public VRP_Internal_OnPropertyStoragePutSaved(propertyDbId, slot, amount, const 
 	return success;
 }
 
+// A retirada permanece bloqueada até existir uma operação SQL realmente atômica
+// entre vrp_property_storage e vrp_character_inventory. Conceder o item e atualizar
+// o baú em queries separadas permite duplicação/perda em caso de falha ou crash.
 stock bool:VRP_TakeItemFromPropertyStorage(playerid, propId, slot, amount = 1)
 {
-	if (!VRP_IsCharacterLoaded(playerid) || !VRP_IsPropertyStorageLoaded(propId) || PropertyStorageMutationPending[propId]) return false;
-	if (PropertyData[propId][propOwnerCharID] != VRP_GetCharacterID(playerid)) return false;
-	if (slot < 0 || slot >= VRP_PROPERTY_STORAGE_SLOTS || !PropertyStorage[propId][slot][pSlotUsed]) return false;
-	if (amount <= 0 || PropertyStorage[propId][slot][pSlotAmount] < amount) return false;
-
-	if (!VRP_GiveItem(playerid, PropertyStorage[propId][slot][pSlotItemName], amount, PropertyStorage[propId][slot][pSlotMetadata]))
-	{
-		return false; // Inventário do jogador cheio
-	}
-
-	PropertyStorage[propId][slot][pSlotAmount] -= amount;
-	if (PropertyStorage[propId][slot][pSlotAmount] <= 0)
-	{
-		PropertyStorage[propId][slot][pSlotUsed] = false;
-
-		new query[160];
-		mysql_format(VRP_GetDatabase(), query, sizeof(query),
-			"DELETE FROM `vrp_property_storage` WHERE `property_id` = %d AND `slot` = %d",
-			PropertyData[propId][propDbID], slot
-		);
-		mysql_tquery(VRP_GetDatabase(), query);
-	}
-	else
-	{
-		new query[192];
-		mysql_format(VRP_GetDatabase(), query, sizeof(query),
-			"UPDATE `vrp_property_storage` SET `amount` = %d WHERE `property_id` = %d AND `slot` = %d",
-			PropertyStorage[propId][slot][pSlotAmount], PropertyData[propId][propDbID], slot
-		);
-		mysql_tquery(VRP_GetDatabase(), query);
-	}
-
-	CallLocalFunction("VRP_OnPropertyStorageUpdated", "d", propId);
-	return true;
+	#pragma unused playerid
+	#pragma unused propId
+	#pragma unused slot
+	#pragma unused amount
+	return false;
 }
 
 stock bool:VRP_GetPropertyStorageSlot(propId, slot, itemName[], len = sizeof(itemName), &amount = 0, metadata[] = "", metaLen = 128)
