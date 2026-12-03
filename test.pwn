@@ -263,6 +263,11 @@ public VRP_OnInventoryPendingItemFailed(playerid, const itemName[], amount)
 	return 1;
 }
 
+public VRP_OnInventoryAsyncGiveResult(playerid, requestId, sessionToken, characterId, bool:success)
+{
+	return 1;
+}
+
 public VRP_OnMetadataLoaded(playerid, characterId)
 {
 	return 1;
