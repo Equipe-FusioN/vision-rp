@@ -18,6 +18,9 @@ enum E_VRP_META_ENTRY
 
 static CharacterMetadata[MAX_PLAYERS][VRP_MAX_METADATA_KEYS][E_VRP_META_ENTRY];
 static bool:MetadataLoaded[MAX_PLAYERS];
+static bool:MetadataMutationPending[MAX_PLAYERS];
+
+forward VRP_OnMetadataMutationResult(playerid, const key[], bool:success);
 
 forward VRP_OnMetadataLoaded(playerid, characterId);
 
@@ -28,7 +31,7 @@ stock bool:VRP_IsMetadataLoaded(playerid)
 
 stock bool:VRP_SetMetadata(playerid, const key[], const value[])
 {
-	if (!VRP_IsMetadataLoaded(playerid) || !strlen(key)
+	if (!VRP_IsMetadataLoaded(playerid) || MetadataMutationPending[playerid] || !strlen(key)
 		|| strlen(key) >= VRP_MAX_META_KEY_LEN
 		|| strlen(value) >= VRP_MAX_META_VAL_LEN) return false;
 
@@ -39,8 +42,10 @@ stock bool:VRP_SetMetadata(playerid, const key[], const value[])
 		{
 			if (!strcmp(CharacterMetadata[playerid][i][metaKey], key, false))
 			{
+				new oldValue[VRP_MAX_META_VAL_LEN];
+				format(oldValue, sizeof(oldValue), "%s", CharacterMetadata[playerid][i][metaValue]);
 				format(CharacterMetadata[playerid][i][metaValue], VRP_MAX_META_VAL_LEN, "%s", value);
-				VRP_Internal_SaveMetaKey(playerid, key, value);
+				VRP_Internal_SaveMetaKey(playerid, i, true, key, value, oldValue);
 				return true;
 			}
 		}
@@ -55,7 +60,7 @@ stock bool:VRP_SetMetadata(playerid, const key[], const value[])
 		CharacterMetadata[playerid][freeSlot][metaUsed] = true;
 		format(CharacterMetadata[playerid][freeSlot][metaKey], VRP_MAX_META_KEY_LEN, "%s", key);
 		format(CharacterMetadata[playerid][freeSlot][metaValue], VRP_MAX_META_VAL_LEN, "%s", value);
-		VRP_Internal_SaveMetaKey(playerid, key, value);
+		VRP_Internal_SaveMetaKey(playerid, freeSlot, false, key, value, "");
 		return true;
 	}
 	return false;
@@ -93,14 +98,41 @@ stock VRP_GetMetadataInt(playerid, const key[], defaultValue = 0)
 	return defaultValue;
 }
 
-static stock VRP_Internal_SaveMetaKey(playerid, const key[], const value[])
+static stock VRP_Internal_SaveMetaKey(playerid, slot, bool:oldUsed, const key[], const value[], const oldValue[])
 {
+	MetadataMutationPending[playerid] = true;
 	new query[896];
 	mysql_format(VRP_GetDatabase(), query, sizeof(query),
 		"INSERT INTO `vrp_character_metadata` (`character_id`, `meta_key`, `meta_value`) VALUES (%d, '%e', '%e') ON DUPLICATE KEY UPDATE `meta_value` = '%e'",
 		VRP_GetCharacterID(playerid), key, value, value
 	);
-	mysql_tquery(VRP_GetDatabase(), query);
+	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnMetaSaved", "ddddbsss",
+		playerid, VRP_GetPlayerSessionToken(playerid), VRP_GetCharacterID(playerid),
+		slot, oldUsed, key, value, oldValue);
+}
+
+forward VRP_Internal_OnMetaSaved(playerid, sessionToken, characterId, slot, bool:oldUsed, const key[], const value[], const oldValue[]);
+public VRP_Internal_OnMetaSaved(playerid, sessionToken, characterId, slot, bool:oldUsed, const key[], const value[], const oldValue[])
+{
+	new bool:success = (cache_errno() == 0);
+	if (VRP_IsPlayerSessionValid(playerid, sessionToken)
+		&& VRP_IsCharacterLoaded(playerid) && VRP_GetCharacterID(playerid) == characterId)
+	{
+		MetadataMutationPending[playerid] = false;
+		if (!success && slot >= 0 && slot < VRP_MAX_METADATA_KEYS)
+		{
+			if (oldUsed)
+				format(CharacterMetadata[playerid][slot][metaValue], VRP_MAX_META_VAL_LEN, "%s", oldValue);
+			else
+			{
+				CharacterMetadata[playerid][slot][metaUsed] = false;
+				CharacterMetadata[playerid][slot][metaKey][0] = '\\0';
+				CharacterMetadata[playerid][slot][metaValue][0] = '\\0';
+			}
+		}
+		CallLocalFunction("VRP_OnMetadataMutationResult", "dsb", playerid, key, success);
+	}
+	return success;
 }
 
 hook VRP_OnCharacterLoaded(playerid, characterId)
@@ -142,5 +174,6 @@ hook OnPlayerConnect(playerid)
 		CharacterMetadata[playerid][i][metaUsed] = false;
 	}
 	MetadataLoaded[playerid] = false;
+	MetadataMutationPending[playerid] = false;
 	return 1;
 }
