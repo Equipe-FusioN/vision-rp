@@ -152,17 +152,18 @@ public VRP_Internal_FinishCraft(playerid, recipeId, sessionToken)
 	PlayerCraftTimer[playerid] = -1;
 	if (!VRP_IsCharacterLoaded(playerid) || !VRP_IsInventoryLoaded(playerid)
 		|| !PlayerCrafting[playerid]) return 0;
-	PlayerCrafting[playerid] = false;
 
 	if (recipeId < 0 || recipeId >= VRP_MAX_CRAFT_RECIPES || !CraftRecipes[recipeId][recExists]
 		|| !VRP_Internal_HasRecipeIngredients(playerid, recipeId))
 	{
+		PlayerCrafting[playerid] = false;
 		CallLocalFunction("VRP_OnCraftCancelled", "dd", playerid, recipeId);
 		return 0;
 	}
 
 	if (!VRP_Internal_ConsumeRecipeIngredients(playerid, recipeId))
 	{
+		PlayerCrafting[playerid] = false;
 		CallLocalFunction("VRP_OnCraftCancelled", "dd", playerid, recipeId);
 		return 0;
 	}
@@ -174,10 +175,12 @@ public VRP_Internal_FinishCraft(playerid, recipeId, sessionToken)
 		{
 			VRP_GiveItem(playerid, CraftRecipeIngItem[recipeId][i], CraftRecipes[recipeId][recIngAmount][i]);
 		}
+		PlayerCrafting[playerid] = false;
 		CallLocalFunction("VRP_OnCraftCancelled", "dd", playerid, recipeId);
 		return 0;
 	}
 
+	PlayerCrafting[playerid] = false;
 	CallLocalFunction("VRP_OnCraftCompleted", "ddsd", playerid, recipeId, CraftRecipes[recipeId][recResultItem], CraftRecipes[recipeId][recResultAmount]);
 	return 1;
 }
