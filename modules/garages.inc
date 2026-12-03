@@ -140,37 +140,36 @@ stock bool:VRP_ReleaseImpoundedVehicle(playerid, vehDbId, fineAmount)
 		"AND v.`impound_fine` = %d AND c.`bank` >= v.`impound_fine`",
 		vehDbId, VRP_GetCharacterID(playerid), fineAmount
 	);
-	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnVehicleReleased", "dddd",
-		playerid, vehDbId, VRP_GetPlayerSessionToken(playerid), VRP_GetCharacterID(playerid)
+	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnVehicleReleased", "ddddd",
+		playerid, vehDbId, VRP_GetPlayerSessionToken(playerid), VRP_GetCharacterID(playerid), fineAmount
 	);
 	return true;
 }
 
-forward VRP_Internal_OnVehicleReleased(playerid, vehDbId, sessionToken, characterId);
-public VRP_Internal_OnVehicleReleased(playerid, vehDbId, sessionToken, characterId)
+forward VRP_Internal_OnVehicleReleased(playerid, vehDbId, sessionToken, characterId, fineAmount);
+public VRP_Internal_OnVehicleReleased(playerid, vehDbId, sessionToken, characterId, fineAmount)
 {
 	if (cache_affected_rows() <= 0) return 0;
 
 	new query[192];
 	mysql_format(VRP_GetDatabase(), query, sizeof(query),
-		"SELECT v.`impound_fine`, c.`bank` FROM `vrp_vehicles` AS v "
+		"SELECT c.`bank` FROM `vrp_vehicles` AS v "
 		"INNER JOIN `vrp_characters` AS c ON c.`id` = v.`owner_char_id` "
 		"WHERE v.`id` = %d AND v.`owner_char_id` = %d AND v.`is_impounded` = 0 LIMIT 1",
 		vehDbId, characterId
 	);
-	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnVehicleReleaseFetched", "dddd",
-		playerid, vehDbId, sessionToken, characterId
+	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnVehicleReleaseFetched", "ddddd",
+		playerid, vehDbId, sessionToken, characterId, fineAmount
 	);
 	return 1;
 }
 
-forward VRP_Internal_OnVehicleReleaseFetched(playerid, vehDbId, sessionToken, characterId);
-public VRP_Internal_OnVehicleReleaseFetched(playerid, vehDbId, sessionToken, characterId)
+forward VRP_Internal_OnVehicleReleaseFetched(playerid, vehDbId, sessionToken, characterId, fineAmount);
+public VRP_Internal_OnVehicleReleaseFetched(playerid, vehDbId, sessionToken, characterId, fineAmount)
 {
 	if (cache_num_rows() == 0) return 0;
 
-	new fineAmount, newBank;
-	cache_get_value_name_int(0, "impound_fine", fineAmount);
+	new newBank;
 	cache_get_value_name_int(0, "bank", newBank);
 
 	if (fineAmount > 0)
