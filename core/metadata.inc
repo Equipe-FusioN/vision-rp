@@ -61,7 +61,7 @@ stock bool:VRP_SetMetadata(playerid, const key[], const value[])
 
 stock bool:VRP_GetMetadata(playerid, const key[], dest[], len = sizeof(dest))
 {
-	if (!VRP_IsCharacterLoaded(playerid)) return false;
+	if (!VRP_IsMetadataLoaded(playerid)) return false;
 
 	for (new i = 0; i < VRP_MAX_METADATA_KEYS; i++)
 	{
