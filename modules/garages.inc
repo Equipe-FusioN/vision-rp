@@ -189,10 +189,9 @@ public VRP_Internal_OnVehicleReleaseFetched(playerid, vehDbId, sessionToken, cha
 		|| VRP_GetCharacterID(playerid) != characterId
 		|| !VRP_IsEconomyLoaded(playerid)) return 1;
 
-	new oldBank = VRP_GetBank(playerid);
 	// O saldo foi debitado na mesma instrução SQL que liberou o veículo.
 	// Atualiza o cache pelo valor persistido, sem realizar um segundo débito.
-	CallLocalFunction("VRP_OnBankChanged", "ddds", playerid, newBank, oldBank, "Vehicle Impound Release");
+	VRP_ApplyBankBalanceUpdate(playerid, newBank, "Vehicle Impound Release");
 	CallLocalFunction("VRP_OnVehReleasedFromImpound", "ddd", playerid, vehDbId, fineAmount);
 	return 1;
 }
