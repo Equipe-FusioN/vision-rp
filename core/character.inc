@@ -33,6 +33,7 @@ forward VRP_OnCharacterLoadFailed(playerid);
 forward VRP_OnCharacterLoaded(playerid, characterId);
 forward VRP_OnCharacterSaved(playerid, characterId);
 forward VRP_OnCharacterSaveResult(playerid, characterId, bool:success);
+forward VRP_OnCharacterSaveQueued(playerid, characterId);
 
 stock bool:VRP_IsCharacterLoaded(playerid)
 {
@@ -215,6 +216,7 @@ stock VRP_SaveCharacter(playerid)
 	CharacterData[playerid][charPending] = true;
 	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnCharacterSaved", "ddd",
 		playerid, CharacterData[playerid][charSessionToken], CharacterData[playerid][charID]);
+	CallLocalFunction("VRP_OnCharacterSaveQueued", "dd", playerid, CharacterData[playerid][charID]);
 	return 1;
 }
 
