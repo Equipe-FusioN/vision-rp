@@ -138,6 +138,7 @@ stock bool:VRP_CompleteJobTask(playerid, customBonus = 0)
 	if (!VRP_IsPlayerJobsLoaded(playerid) || !PlayerJobState[playerid][pJobWorking]) return false;
 
 	new jobId = PlayerJobState[playerid][pJobID];
+	if (jobId <= 0 || jobId >= VRP_MAX_JOBS || !RegisteredJobs[jobId][jDefExists]) return false;
 	new level = VRP_GetPlayerJobLevel(playerid, jobId);
 
 	// Pagamento base + 10% por nível acima do 1 + bônus opcional
@@ -196,9 +197,10 @@ stock bool:VRP_SetPlayerJob(playerid, jobId)
 // Iniciar expediente / turno de trabalho
 stock bool:VRP_StartJobShift(playerid, totalSteps = 1)
 {
-	if (!VRP_IsCharacterLoaded(playerid)) return false;
+	if (!VRP_IsPlayerJobsLoaded(playerid)) return false;
 	new jobId = PlayerJobState[playerid][pJobID];
-	if (jobId <= 0 || PlayerJobState[playerid][pJobWorking]) return false;
+	if (jobId <= 0 || jobId >= VRP_MAX_JOBS || !RegisteredJobs[jobId][jDefExists]
+		|| PlayerJobState[playerid][pJobWorking]) return false;
 
 	PlayerJobState[playerid][pJobWorking] = true;
 	PlayerJobState[playerid][pJobStep] = 1;
@@ -254,6 +256,12 @@ public VRP_Internal_OnJobLoaded(playerid, sessionToken, characterId)
 		|| VRP_GetCharacterID(playerid) != characterId) return 0;
 	if (cache_num_rows() > 0)
 		cache_get_value_name_int(0, "job_id", PlayerJobState[playerid][pJobID]);
+	new jobId = PlayerJobState[playerid][pJobID];
+	if (jobId < 0 || jobId >= VRP_MAX_JOBS
+		|| (jobId > 0 && !RegisteredJobs[jobId][jDefExists]))
+	{
+		PlayerJobState[playerid][pJobID] = 0;
+	}
 	PlayerJobCoreLoaded[playerid] = true;
 	VRP_Internal_CheckJobsLoaded(playerid, characterId);
 	return 1;
