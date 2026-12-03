@@ -103,23 +103,43 @@ public VRP_Internal_OnPropStorageLoad(propId)
 
 stock VRP_GetPlayerNearestProperty(playerid, Float:range = 2.0, &bool:isExit = false)
 {
+	if (!IsPlayerConnected(playerid)) return -1;
+
 	new vw = GetPlayerVirtualWorld(playerid);
 	new interior = GetPlayerInterior(playerid);
+	new nearestProperty = -1;
+	new bool:nearestIsExit = false;
+	new Float:nearestDistance = 999999.0;
 
 	foreach (new i : VRP_Properties)
 	{
-		if (vw == 0 && interior == 0 && IsPlayerInRangeOfPoint(playerid, range, PropertyData[i][propExtX], PropertyData[i][propExtY], PropertyData[i][propExtZ]))
+		if (vw == 0 && interior == 0
+			&& IsPlayerInRangeOfPoint(playerid, range, PropertyData[i][propExtX], PropertyData[i][propExtY], PropertyData[i][propExtZ]))
 		{
-			isExit = false;
-			return i;
+			new Float:distance = GetPlayerDistanceFromPoint(playerid,
+				PropertyData[i][propExtX], PropertyData[i][propExtY], PropertyData[i][propExtZ]);
+			if (distance < nearestDistance)
+			{
+				nearestDistance = distance;
+				nearestProperty = i;
+				nearestIsExit = false;
+			}
 		}
-		if (vw == PropertyData[i][propVW] && interior == PropertyData[i][propInterior] && IsPlayerInRangeOfPoint(playerid, range, PropertyData[i][propIntX], PropertyData[i][propIntY], PropertyData[i][propIntZ]))
+		if (vw == PropertyData[i][propVW] && interior == PropertyData[i][propInterior]
+			&& IsPlayerInRangeOfPoint(playerid, range, PropertyData[i][propIntX], PropertyData[i][propIntY], PropertyData[i][propIntZ]))
 		{
-			isExit = true;
-			return i;
+			new Float:distance = GetPlayerDistanceFromPoint(playerid,
+				PropertyData[i][propIntX], PropertyData[i][propIntY], PropertyData[i][propIntZ]);
+			if (distance < nearestDistance)
+			{
+				nearestDistance = distance;
+				nearestProperty = i;
+				nearestIsExit = true;
+			}
 		}
 	}
-	return -1;
+	isExit = nearestIsExit;
+	return nearestProperty;
 }
 
 stock bool:VRP_EnterProperty(playerid, propId)
