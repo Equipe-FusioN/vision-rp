@@ -378,6 +378,28 @@ static stock VRP_Internal_SaveSlot(playerid, slot, bool:oldUsed, oldItemId, oldA
 	return 1;
 }
 
+static stock VRP_Internal_ProcessPendingItems(playerid)
+{
+	if (!VRP_IsInventoryLoaded(playerid) || InventoryMutationPending[playerid]) return 0;
+	while (PendingInventoryItemCount[playerid] > 0)
+	{
+		new itemName[32], amount, metadata[128];
+		format(itemName, sizeof(itemName), "%s", PendingInventoryItems[playerid][0][pendingItemName]);
+		amount = PendingInventoryItems[playerid][0][pendingAmount];
+		format(metadata, sizeof(metadata), "%s", PendingInventoryItems[playerid][0][pendingMetadata]);
+
+		for (new i = 1; i < PendingInventoryItemCount[playerid]; i++)
+		{
+			PendingInventoryItems[playerid][i - 1] = PendingInventoryItems[playerid][i];
+		}
+		PendingInventoryItemCount[playerid]--;
+
+		if (VRP_GiveItem(playerid, itemName, amount, metadata)) return 1;
+		CallLocalFunction("VRP_OnInventoryPendingItemFailed", "dsd", playerid, itemName, amount);
+	}
+	return 1;
+}
+
 forward VRP_Internal_OnInventorySlotSaved(playerid, sessionToken, characterId, slot, bool:oldUsed, oldItemId, oldAmount, const oldMetadata[]);
 public VRP_Internal_OnInventorySlotSaved(playerid, sessionToken, characterId, slot, bool:oldUsed, oldItemId, oldAmount, const oldMetadata[])
 {
@@ -395,6 +417,7 @@ public VRP_Internal_OnInventorySlotSaved(playerid, sessionToken, characterId, sl
 		}
 		CallLocalFunction("VRP_OnInventoryUpdated", "d", playerid);
 		CallLocalFunction("VRP_OnInventoryMutationResult", "dddd", playerid, characterId, slot, success);
+		VRP_Internal_ProcessPendingItems(playerid);
 	}
 	else if (VRP_IsCharacterLoaded(playerid) && VRP_GetCharacterID(playerid) == characterId
 		&& VRP_IsInventoryLoaded(playerid) && slot >= 0 && slot < VRP_DEFAULT_INV_SLOTS)
@@ -455,29 +478,7 @@ public VRP_Internal_OnInvLoaded(playerid, sessionToken, characterId)
 
 	InventoryLoaded[playerid] = true;
 
-	new pendingCount = PendingInventoryItemCount[playerid];
-	PendingInventoryItemCount[playerid] = 0;
-	for (new p = 0; p < pendingCount; p++)
-	{
-		if (!VRP_GiveItem(playerid,
-			PendingInventoryItems[playerid][p][pendingItemName],
-			PendingInventoryItems[playerid][p][pendingAmount],
-			PendingInventoryItems[playerid][p][pendingMetadata]))
-		{
-			new keepSlot = PendingInventoryItemCount[playerid]++;
-			if (keepSlot != p)
-			{
-				format(PendingInventoryItems[playerid][keepSlot][pendingItemName], 32, "%s",
-					PendingInventoryItems[playerid][p][pendingItemName]);
-				PendingInventoryItems[playerid][keepSlot][pendingAmount] = PendingInventoryItems[playerid][p][pendingAmount];
-				format(PendingInventoryItems[playerid][keepSlot][pendingMetadata], 128, "%s",
-					PendingInventoryItems[playerid][p][pendingMetadata]);
-			}
-			CallLocalFunction("VRP_OnInventoryPendingItemFailed", "dsd", playerid,
-				PendingInventoryItems[playerid][p][pendingItemName],
-				PendingInventoryItems[playerid][p][pendingAmount]);
-		}
-	}
+	VRP_Internal_ProcessPendingItems(playerid);
 
 	CallLocalFunction("VRP_OnInventoryLoaded", "dd", playerid, characterId);
 	CallLocalFunction("VRP_OnInventoryUpdated", "d", playerid);
