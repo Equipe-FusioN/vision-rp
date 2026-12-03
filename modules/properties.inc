@@ -466,7 +466,7 @@ stock bool:VRP_TakeItemFromPropertyStorage(playerid, propId, slot, amount = 1)
 	PropertyStorageMutationPending[propId] = true;
 	new query[256];
 	mysql_format(VRP_GetDatabase(), query, sizeof(query),
-		"CALL \`vrp_take_property_item\`(%d, %d, %d, %d, %d, %d)",
+		"CALL `vrp_take_property_item`(%d, %d, %d, %d, %d, %d)",
 		VRP_GetCharacterID(playerid), PropertyData[propId][propDbID], slot, amount, inventorySlot, merge);
 	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnPropertyItemTaken", "dddddddddss",
 		playerid, VRP_GetPlayerSessionToken(playerid), VRP_GetCharacterID(playerid),
