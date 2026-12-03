@@ -210,7 +210,7 @@ stock bool:VRP_GetInventorySlotData(playerid, slot, itemName[], len = sizeof(ite
 static stock VRP_Internal_SaveSlot(playerid, slot)
 {
 	new itemId = PlayerInventory[playerid][slot][slotItemId];
-	new query[384];
+	new query[1024];
 	mysql_format(VRP_GetDatabase(), query, sizeof(query),
 		"INSERT INTO `vrp_character_inventory` (`character_id`, `slot`, `item_name`, `amount`, `metadata`) VALUES (%d, %d, '%e', %d, '%e') ON DUPLICATE KEY UPDATE `item_name` = '%e', `amount` = %d, `metadata` = '%e'",
 		VRP_GetCharacterID(playerid), slot, RegisteredItems[itemId][defName], PlayerInventory[playerid][slot][slotAmount], PlayerInventory[playerid][slot][slotMetadata],
