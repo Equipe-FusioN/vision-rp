@@ -82,7 +82,6 @@ stock bool:VRP_GiveCash(playerid, amount, const reason[] = "System")
 
 	new old = EconomyData[playerid][ecoCash];
 	EconomyData[playerid][ecoCash] += amount;
-
 	ResetPlayerMoney(playerid);
 	GivePlayerMoney(playerid, EconomyData[playerid][ecoCash]);
 
@@ -91,19 +90,18 @@ stock bool:VRP_GiveCash(playerid, amount, const reason[] = "System")
 		"UPDATE `vrp_characters` SET `cash` = `cash` + %d WHERE `id` = %d",
 		amount, VRP_GetCharacterID(playerid)
 	);
-	mysql_tquery(VRP_GetDatabase(), query);
+	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnCashMutationUpdated", "ddddds",
+		playerid, VRP_GetPlayerSessionToken(playerid), VRP_GetCharacterID(playerid), amount, 1, reason);
 	CallLocalFunction("VRP_OnMoneyChanged", "ddds", playerid, EconomyData[playerid][ecoCash], old, reason);
 	return true;
 }
 
 stock bool:VRP_TakeCash(playerid, amount, const reason[] = "System")
 {
-	if (!VRP_IsEconomyLoaded(playerid) || amount <= 0) return false;
-	if (EconomyData[playerid][ecoCash] < amount) return false;
+	if (!VRP_IsEconomyLoaded(playerid) || amount <= 0 || EconomyData[playerid][ecoCash] < amount) return false;
 
 	new old = EconomyData[playerid][ecoCash];
 	EconomyData[playerid][ecoCash] -= amount;
-
 	ResetPlayerMoney(playerid);
 	GivePlayerMoney(playerid, EconomyData[playerid][ecoCash]);
 
@@ -112,9 +110,25 @@ stock bool:VRP_TakeCash(playerid, amount, const reason[] = "System")
 		"UPDATE `vrp_characters` SET `cash` = `cash` - %d WHERE `id` = %d AND `cash` >= %d",
 		amount, VRP_GetCharacterID(playerid), amount
 	);
-	mysql_tquery(VRP_GetDatabase(), query);
+	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnCashMutationUpdated", "ddddds",
+		playerid, VRP_GetPlayerSessionToken(playerid), VRP_GetCharacterID(playerid), amount, 0, reason);
 	CallLocalFunction("VRP_OnMoneyChanged", "ddds", playerid, EconomyData[playerid][ecoCash], old, reason);
 	return true;
+}
+
+forward VRP_Internal_OnCashMutationUpdated(playerid, sessionToken, characterId, amount, bool:isCredit, const reason[]);
+public VRP_Internal_OnCashMutationUpdated(playerid, sessionToken, characterId, amount, bool:isCredit, const reason[])
+{
+	if (cache_affected_rows() > 0) return 1;
+	if (!VRP_IsPlayerSessionValid(playerid, sessionToken)
+		|| !VRP_IsCharacterLoaded(playerid) || VRP_GetCharacterID(playerid) != characterId
+		|| !VRP_IsEconomyLoaded(playerid)) return 0;
+
+	new currentCash = EconomyData[playerid][ecoCash];
+	new restoredCash = isCredit ? (currentCash - amount) : (currentCash + amount);
+	if (restoredCash < 0 || restoredCash > 2147483647) return 0;
+	VRP_ApplyCashBalanceUpdate(playerid, restoredCash, "Cash Operation Failed");
+	return 0;
 }
 
 // Conta Bancária + Registro de Extrato
@@ -133,7 +147,8 @@ static stock VRP_Internal_LogBankTx(characterId, const type[], amount, const des
 
 stock bool:VRP_GiveBank(playerid, amount, const reason[] = "Bank Deposit")
 {
-	if (!VRP_IsEconomyLoaded(playerid) || amount <= 0) return false;
+	if (!VRP_IsEconomyLoaded(playerid) || amount <= 0
+		|| amount > (2147483647 - EconomyData[playerid][ecoBank])) return false;
 
 	new oldBank = EconomyData[playerid][ecoBank];
 	EconomyData[playerid][ecoBank] += amount;
@@ -322,33 +337,46 @@ stock bool:VRP_GiveDirtyMoney(playerid, amount, const reason[] = "Illegal Activi
 
 	new old = EconomyData[playerid][ecoDirtyMoney];
 	EconomyData[playerid][ecoDirtyMoney] += amount;
-
 	new query[160];
 	mysql_format(VRP_GetDatabase(), query, sizeof(query),
 		"UPDATE `vrp_characters` SET `dirty_money` = `dirty_money` + %d WHERE `id` = %d",
-		amount, VRP_GetCharacterID(playerid)
-	);
-	mysql_tquery(VRP_GetDatabase(), query);
+		amount, VRP_GetCharacterID(playerid));
+	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnDirtyMoneyMutationUpdated", "ddddds",
+		playerid, VRP_GetPlayerSessionToken(playerid), VRP_GetCharacterID(playerid), amount, 1, reason);
 	CallLocalFunction("VRP_OnDirtyMoneyChanged", "ddds", playerid, EconomyData[playerid][ecoDirtyMoney], old, reason);
 	return true;
 }
 
 stock bool:VRP_TakeDirtyMoney(playerid, amount, const reason[] = "System")
 {
-	if (!VRP_IsEconomyLoaded(playerid) || amount <= 0) return false;
-	if (EconomyData[playerid][ecoDirtyMoney] < amount) return false;
+	if (!VRP_IsEconomyLoaded(playerid) || amount <= 0 || EconomyData[playerid][ecoDirtyMoney] < amount) return false;
 
 	new old = EconomyData[playerid][ecoDirtyMoney];
 	EconomyData[playerid][ecoDirtyMoney] -= amount;
-
 	new query[192];
 	mysql_format(VRP_GetDatabase(), query, sizeof(query),
 		"UPDATE `vrp_characters` SET `dirty_money` = `dirty_money` - %d WHERE `id` = %d AND `dirty_money` >= %d",
-		amount, VRP_GetCharacterID(playerid), amount
-	);
-	mysql_tquery(VRP_GetDatabase(), query);
+		amount, VRP_GetCharacterID(playerid), amount);
+	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnDirtyMoneyMutationUpdated", "ddddds",
+		playerid, VRP_GetPlayerSessionToken(playerid), VRP_GetCharacterID(playerid), amount, 0, reason);
 	CallLocalFunction("VRP_OnDirtyMoneyChanged", "ddds", playerid, EconomyData[playerid][ecoDirtyMoney], old, reason);
 	return true;
+}
+
+forward VRP_Internal_OnDirtyMoneyMutationUpdated(playerid, sessionToken, characterId, amount, bool:isCredit, const reason[]);
+public VRP_Internal_OnDirtyMoneyMutationUpdated(playerid, sessionToken, characterId, amount, bool:isCredit, const reason[])
+{
+	if (cache_affected_rows() > 0) return 1;
+	if (!VRP_IsPlayerSessionValid(playerid, sessionToken)
+		|| !VRP_IsCharacterLoaded(playerid) || VRP_GetCharacterID(playerid) != characterId
+		|| !VRP_IsEconomyLoaded(playerid)) return 0;
+
+	new currentDirty = EconomyData[playerid][ecoDirtyMoney];
+	new restoredDirty = isCredit ? (currentDirty - amount) : (currentDirty + amount);
+	if (restoredDirty < 0 || restoredDirty > 2147483647) return 0;
+	EconomyData[playerid][ecoDirtyMoney] = restoredDirty;
+	CallLocalFunction("VRP_OnDirtyMoneyChanged", "ddds", playerid, restoredDirty, currentDirty, "Dirty Money Operation Failed");
+	return 0;
 }
 
 // Lavagem de Dinheiro (Converte dinheiro sujo em dinheiro limpo descontando a taxa %)
