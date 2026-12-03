@@ -58,6 +58,7 @@ forward VRP_OnPropertyPurchaseResult(playerid, propId, bool:success);
 forward VRP_OnPropertySafeCashChanged(playerid, propId, amount, bool:deposit, bool:success);
 forward VRP_OnPropertyLockChanged(propId, bool:locked);
 forward VRP_OnPropertyStorageUpdated(propId);
+forward VRP_OnPropertyStorageMutationResult(propId, slot, bool:success);
 
 stock VRP_LoadAllProperties()
 {
@@ -437,6 +438,7 @@ public VRP_Internal_OnPropertyStoragePutSaved(propertyDbId, slot, amount, const 
 	{
 		if (PropertyData[i][propDbID] != propertyDbId) continue;
 		PropertyStorageMutationPending[i] = false;
+		CallLocalFunction("VRP_OnPropertyStorageMutationResult", "ddd", i, slot, success);
 		if (!success && slot >= 0 && slot < VRP_PROPERTY_STORAGE_SLOTS)
 			PropertyStorage[i][slot][pSlotUsed] = false;
 		if (success) CallLocalFunction("VRP_OnPropertyStorageUpdated", "d", i);
