@@ -114,7 +114,7 @@ static stock VRP_Internal_SaveMetaKey(playerid, slot, bool:oldUsed, const key[],
 forward VRP_Internal_OnMetaSaved(playerid, sessionToken, characterId, slot, bool:oldUsed, const key[], const value[], const oldValue[]);
 public VRP_Internal_OnMetaSaved(playerid, sessionToken, characterId, slot, bool:oldUsed, const key[], const value[], const oldValue[])
 {
-	new bool:success = (cache_errno() == 0);
+	new bool:success = (mysql_errno(VRP_GetDatabase()) == 0);
 	if (VRP_IsPlayerSessionValid(playerid, sessionToken)
 		&& VRP_IsCharacterLoaded(playerid) && VRP_GetCharacterID(playerid) == characterId)
 	{
