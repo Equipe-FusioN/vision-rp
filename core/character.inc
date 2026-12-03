@@ -251,6 +251,9 @@ hook OnPlayerDisconnect(playerid, reason)
 {
 	if (VRP_IsCharacterLoaded(playerid))
 	{
+		// Enfileira um snapshot final mesmo se o autosave anterior ainda estiver pendente.
+		// As consultas seguem na fila da conexão MySQL; o último estado prevalece.
+		CharacterData[playerid][charPending] = false;
 		VRP_SaveCharacter(playerid);
 		Iter_Remove(VRP_ActiveChars, playerid);
 	}
