@@ -22,23 +22,31 @@ forward VRP_OnBankStatementFetched(playerid, count);
 forward VRP_OnInvoiceCreated(targetCharId, invoiceId, amount, const title[]);
 forward VRP_OnInvoicePaid(playerid, invoiceId, amount);
 forward VRP_OnDirtyMoneyChanged(playerid, newDirty, oldDirty, const reason[]);
+forward VRP_OnEconomyLoaded(playerid, characterId);
 forward VRP_OnMoneyLaundered(playerid, dirtyAmount, cleanReceived, feeAmount);
 
 // Getters
+stock bool:VRP_IsEconomyLoaded(playerid)
+{
+	return (VRP_IsCharacterLoaded(playerid) && EconomyData[playerid][ecoLoaded]);
+}
+
 stock VRP_GetCash(playerid)
 {
+	if (!VRP_IsEconomyLoaded(playerid)) return 0;
 	return EconomyData[playerid][ecoCash];
 }
 
 stock VRP_GetBank(playerid)
 {
+	if (!VRP_IsEconomyLoaded(playerid)) return 0;
 	return EconomyData[playerid][ecoBank];
 }
 
-// Dinheiro em M„os (Carteira)
+// Dinheiro em M√£os (Carteira)
 stock bool:VRP_GiveCash(playerid, amount, const reason[] = "System")
 {
-	if (!VRP_IsCharacterLoaded(playerid) || amount <= 0) return false;
+	if (!VRP_IsEconomyLoaded(playerid) || amount <= 0) return false;
 
 	new old = EconomyData[playerid][ecoCash];
 	EconomyData[playerid][ecoCash] += amount;
@@ -53,7 +61,7 @@ stock bool:VRP_GiveCash(playerid, amount, const reason[] = "System")
 
 stock bool:VRP_TakeCash(playerid, amount, const reason[] = "System")
 {
-	if (!VRP_IsCharacterLoaded(playerid) || amount <= 0) return false;
+	if (!VRP_IsEconomyLoaded(playerid) || amount <= 0) return false;
 	if (EconomyData[playerid][ecoCash] < amount) return false;
 
 	new old = EconomyData[playerid][ecoCash];
@@ -67,7 +75,7 @@ stock bool:VRP_TakeCash(playerid, amount, const reason[] = "System")
 	return true;
 }
 
-// Conta Banc·ria + Registro de Extrato
+// Conta Banc√°ria + Registro de Extrato
 static stock VRP_Internal_LogBankTx(characterId, const type[], amount, const description[])
 {
 	new query[320];
@@ -80,7 +88,7 @@ static stock VRP_Internal_LogBankTx(characterId, const type[], amount, const des
 
 stock bool:VRP_GiveBank(playerid, amount, const reason[] = "Bank Deposit")
 {
-	if (!VRP_IsCharacterLoaded(playerid) || amount <= 0) return false;
+	if (!VRP_IsEconomyLoaded(playerid) || amount <= 0) return false;
 
 	new old = EconomyData[playerid][ecoBank];
 	EconomyData[playerid][ecoBank] += amount;
@@ -93,7 +101,7 @@ stock bool:VRP_GiveBank(playerid, amount, const reason[] = "Bank Deposit")
 
 stock bool:VRP_TakeBank(playerid, amount, const reason[] = "Bank Withdraw")
 {
-	if (!VRP_IsCharacterLoaded(playerid) || amount <= 0) return false;
+	if (!VRP_IsEconomyLoaded(playerid) || amount <= 0) return false;
 	if (EconomyData[playerid][ecoBank] < amount) return false;
 
 	new old = EconomyData[playerid][ecoBank];
@@ -122,7 +130,7 @@ stock VRP_GetDirtyMoney(playerid)
 
 stock bool:VRP_GiveDirtyMoney(playerid, amount, const reason[] = "Illegal Activity")
 {
-	if (!VRP_IsCharacterLoaded(playerid) || amount <= 0) return false;
+	if (!VRP_IsEconomyLoaded(playerid) || amount <= 0) return false;
 
 	new old = EconomyData[playerid][ecoDirtyMoney];
 	EconomyData[playerid][ecoDirtyMoney] += amount;
@@ -134,7 +142,7 @@ stock bool:VRP_GiveDirtyMoney(playerid, amount, const reason[] = "Illegal Activi
 
 stock bool:VRP_TakeDirtyMoney(playerid, amount, const reason[] = "System")
 {
-	if (!VRP_IsCharacterLoaded(playerid) || amount <= 0) return false;
+	if (!VRP_IsEconomyLoaded(playerid) || amount <= 0) return false;
 	if (EconomyData[playerid][ecoDirtyMoney] < amount) return false;
 
 	new old = EconomyData[playerid][ecoDirtyMoney];
@@ -148,7 +156,7 @@ stock bool:VRP_TakeDirtyMoney(playerid, amount, const reason[] = "System")
 // Lavagem de Dinheiro (Converte dinheiro sujo em dinheiro limpo descontando a taxa %)
 stock bool:VRP_LaunderMoney(playerid, dirtyAmount, Float:feePercent = 20.0, bool:toBank = false)
 {
-	if (!VRP_IsCharacterLoaded(playerid) || dirtyAmount <= 0) return false;
+	if (!VRP_IsEconomyLoaded(playerid) || dirtyAmount <= 0) return false;
 	if (feePercent < 0.0 || feePercent > 100.0) return false;
 	if (!VRP_TakeDirtyMoney(playerid, dirtyAmount, "Money Laundering")) return false;
 
@@ -167,10 +175,10 @@ stock bool:VRP_LaunderMoney(playerid, dirtyAmount, Float:feePercent = 20.0, bool
 	return true;
 }
 
-// CobranÁa de Imposto sobre o Saldo Banc·rio (ex: IPVA, IPTU, Imposto de Renda)
+// Cobran√ßa de Imposto sobre o Saldo Banc√°rio (ex: IPVA, IPTU, Imposto de Renda)
 stock VRP_ApplyBankTax(playerid, Float:taxPercent, const taxReason[] = "Government Tax")
 {
-	if (!VRP_IsCharacterLoaded(playerid) || taxPercent <= 0.0) return 0;
+	if (!VRP_IsEconomyLoaded(playerid) || taxPercent <= 0.0) return 0;
 
 	new bankBalance = EconomyData[playerid][ecoBank];
 	if (bankBalance <= 0) return 0;
@@ -183,10 +191,10 @@ stock VRP_ApplyBankTax(playerid, Float:taxPercent, const taxReason[] = "Governme
 	return taxAmount;
 }
 
-// Consultar Extrato Banc·rio (˙ltimas transaÁıes)
+// Consultar Extrato Banc√°rio (√∫ltimas transa√ß√µes)
 stock bool:VRP_FetchBankStatement(playerid, limit = 15)
 {
-	if (!VRP_IsCharacterLoaded(playerid)) return false;
+	if (!VRP_IsEconomyLoaded(playerid)) return false;
 
 	new query[192];
 	mysql_format(VRP_GetDatabase(), query, sizeof(query),
@@ -287,14 +295,19 @@ hook VRP_OnCharacterLoaded(playerid, characterId)
 		"SELECT `cash`, `bank`, `dirty_money` FROM `vrp_characters` WHERE `id` = %d LIMIT 1",
 		characterId
 	);
-	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnEcoLoaded", "d", playerid);
+	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnEcoLoaded", "ddd",
+		playerid, VRP_GetPlayerSessionToken(playerid), characterId
+	);
 	return 1;
 }
 
-forward VRP_Internal_OnEcoLoaded(playerid);
-public VRP_Internal_OnEcoLoaded(playerid)
+forward VRP_Internal_OnEcoLoaded(playerid, sessionToken, characterId);
+public VRP_Internal_OnEcoLoaded(playerid, sessionToken, characterId)
 {
-	if (!IsPlayerConnected(playerid) || cache_num_rows() == 0) return 0;
+	if (!VRP_IsPlayerSessionValid(playerid, sessionToken)
+		|| !VRP_IsCharacterLoaded(playerid)
+		|| VRP_GetCharacterID(playerid) != characterId
+		|| cache_num_rows() == 0) return 0;
 
 	cache_get_value_name_int(0, "cash", EconomyData[playerid][ecoCash]);
 	cache_get_value_name_int(0, "bank", EconomyData[playerid][ecoBank]);
@@ -303,6 +316,7 @@ public VRP_Internal_OnEcoLoaded(playerid)
 
 	ResetPlayerMoney(playerid);
 	GivePlayerMoney(playerid, EconomyData[playerid][ecoCash]);
+	CallLocalFunction("VRP_OnEconomyLoaded", "dd", playerid, characterId);
 	return 1;
 }
 
