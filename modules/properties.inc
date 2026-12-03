@@ -34,6 +34,7 @@ enum E_VRP_PROP_STORAGE_SLOT
 static PropertyData[VRP_MAX_PROPERTIES][E_VRP_PROPERTY_DATA];
 static PropertyStorage[VRP_MAX_PROPERTIES][VRP_PROPERTY_STORAGE_SLOTS][E_VRP_PROP_STORAGE_SLOT];
 static bool:PropertyStorageLoaded[VRP_MAX_PROPERTIES];
+static bool:PropertyStorageMutationPending[VRP_MAX_PROPERTIES];
 static bool:VRP_PropertiesLoaded;
 static PropertyLoadToken;
 new Iterator:VRP_Properties<VRP_MAX_PROPERTIES>;
@@ -401,7 +402,8 @@ public VRP_Internal_OnPropertySafeCashFetched(playerid, propId, sessionToken, ch
 // Baú de Itens da Propriedade
 stock bool:VRP_PutItemInPropertyStorage(playerid, propId, const itemName[], amount = 1, const metadata[] = "")
 {
-	if (!VRP_IsCharacterLoaded(playerid) || !VRP_IsPropertyStorageLoaded(propId) || amount <= 0
+	if (!VRP_IsCharacterLoaded(playerid) || !VRP_IsPropertyStorageLoaded(propId)
+		|| PropertyStorageMutationPending[propId] || amount <= 0
 		|| VRP_GetItemIdByName(itemName) == -1 || strlen(itemName) >= 32
 		|| strlen(metadata) >= 128) return false;
 	if (PropertyData[propId][propOwnerCharID] != VRP_GetCharacterID(playerid)) return false;
@@ -414,24 +416,38 @@ stock bool:VRP_PutItemInPropertyStorage(playerid, propId, const itemName[], amou
 			format(PropertyStorage[propId][i][pSlotItemName], 32, "%s", itemName);
 			PropertyStorage[propId][i][pSlotAmount] = amount;
 			format(PropertyStorage[propId][i][pSlotMetadata], 128, "%s", metadata);
-
 			new query[512];
 			mysql_format(VRP_GetDatabase(), query, sizeof(query),
 				"INSERT INTO `vrp_property_storage` (`property_id`, `slot`, `item_name`, `amount`, `metadata`) VALUES (%d, %d, '%e', %d, '%e')",
-				PropertyData[propId][propDbID], i, itemName, amount, metadata
-			);
-			mysql_tquery(VRP_GetDatabase(), query);
-
-			CallLocalFunction("VRP_OnPropertyStorageUpdated", "d", propId);
+				PropertyData[propId][propDbID], i, itemName, amount, metadata);
+			PropertyStorageMutationPending[propId] = true;
+			mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnPropertyStoragePutSaved", "dddss",
+				PropertyData[propId][propDbID], i, amount, itemName, metadata);
 			return true;
 		}
 	}
 	return false;
 }
 
+forward VRP_Internal_OnPropertyStoragePutSaved(propertyDbId, slot, amount, const itemName[], const metadata[]);
+public VRP_Internal_OnPropertyStoragePutSaved(propertyDbId, slot, amount, const itemName[], const metadata[])
+{
+	new bool:success = (cache_affected_rows() > 0);
+	foreach (new i : VRP_Properties)
+	{
+		if (PropertyData[i][propDbID] != propertyDbId) continue;
+		PropertyStorageMutationPending[i] = false;
+		if (!success && slot >= 0 && slot < VRP_PROPERTY_STORAGE_SLOTS)
+			PropertyStorage[i][slot][pSlotUsed] = false;
+		if (success) CallLocalFunction("VRP_OnPropertyStorageUpdated", "d", i);
+		return success;
+	}
+	return success;
+}
+
 stock bool:VRP_TakeItemFromPropertyStorage(playerid, propId, slot, amount = 1)
 {
-	if (!VRP_IsCharacterLoaded(playerid) || !VRP_IsPropertyStorageLoaded(propId)) return false;
+	if (!VRP_IsCharacterLoaded(playerid) || !VRP_IsPropertyStorageLoaded(propId) || PropertyStorageMutationPending[propId]) return false;
 	if (PropertyData[propId][propOwnerCharID] != VRP_GetCharacterID(playerid)) return false;
 	if (slot < 0 || slot >= VRP_PROPERTY_STORAGE_SLOTS || !PropertyStorage[propId][slot][pSlotUsed]) return false;
 	if (amount <= 0 || PropertyStorage[propId][slot][pSlotAmount] < amount) return false;
