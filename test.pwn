@@ -132,7 +132,10 @@ stock VRP_RunCompileCoverage()
 	VRP_SetVehicleColors(vSlot, 3, 3);
 	boolVal = VRP_HasVehicleKey(playerid, vSlot);
 	VRP_ToggleVehicleLock(vSlot);
+	boolVal = VRP_IsVehicleTrunkLoaded(vSlot);
+	VRP_GetVehicleTrunkSlot(vSlot, 0, strBuf, sizeof(strBuf), intVal, strBuf, sizeof(strBuf));
 	VRP_PutItemInTrunk(vSlot, "burger", 1, "");
+	VRP_TakeItemFromTrunk(vSlot, 0, 1);
 	VRP_SaveOwnedVehicle(vSlot);
 	VRP_DespawnOwnedVehicle(vSlot);
 
@@ -291,6 +294,11 @@ public VRP_OnPlayerAdminJailLoaded(playerid, characterId)
 }
 
 public VRP_OnVehiclePurchaseFailed(playerid)
+{
+	return 1;
+}
+
+public VRP_OnVehicleTrunkLoaded(vrpVehId, gameVehId)
 {
 	return 1;
 }
