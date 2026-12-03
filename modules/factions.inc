@@ -155,6 +155,10 @@ public VRP_Internal_OnFacLoaded(playerid, sessionToken, characterId)
 	cache_get_value_name_int(0, "faction_id", facId);
 	cache_get_value_name_int(0, "faction_rank", rank);
 
+	if (facId < 0 || facId >= VRP_MAX_FACTIONS
+		|| (facId > 0 && !FactionData[facId][facExists])) facId = 0;
+	if (rank < 0 || rank >= VRP_MAX_FACTION_RANKS) rank = 0;
+
 	PlayerFaction[playerid] = facId;
 	PlayerFactionRank[playerid] = rank;
 	PlayerOnDuty[playerid] = false;
