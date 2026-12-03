@@ -178,16 +178,17 @@ stock VRP_AddCriminalRecord(targetCharId, officerCharId, const offense[], fineAm
 	mysql_format(VRP_GetDatabase(), query, sizeof(query),
 		"INSERT INTO `vrp_criminal_records` (`character_id`, `officer_char_id`, `offense`, `fine_amount`, `jail_seconds`) VALUES (%d, %d, '%e', %d, %d)",
 		targetCharId, officerCharId, offense, fineAmount, jailSeconds);
-	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnCriminalRecordSaved", "dd", targetCharId, officerCharId);
+	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnCriminalRecordSaved", "ddsdd", targetCharId, officerCharId, offense, fineAmount, jailSeconds);
 	return 1;
 }
 
-forward VRP_Internal_OnCriminalRecordSaved(targetCharId, officerCharId);
-public VRP_Internal_OnCriminalRecordSaved(targetCharId, officerCharId)
+forward VRP_Internal_OnCriminalRecordSaved(targetCharId, officerCharId, const offense[], fineAmount, jailSeconds);
+public VRP_Internal_OnCriminalRecordSaved(targetCharId, officerCharId, const offense[], fineAmount, jailSeconds)
 {
 	new bool:success = (cache_errno() == 0 && cache_affected_rows() > 0);
+	if (success)
+		CallLocalFunction("VRP_OnCriminalRecordAdded", "ddsdd", targetCharId, officerCharId, offense, fineAmount, jailSeconds);
 	CallLocalFunction("VRP_OnCriminalRecordAddResult", "dd", targetCharId, success);
-	#pragma unused officerCharId
 	return success;
 }
 
