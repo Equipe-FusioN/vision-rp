@@ -24,7 +24,7 @@ forward VRP_OnItemDroppedOnGround(dropId, playerid, const itemName[], amount, co
 forward VRP_OnGroundDropPickedUp(dropId, playerid, const itemName[], amount, const metadata[]);
 forward VRP_OnGroundDropRemoved(dropId);
 
-// Jogar item de um slot do inventário no chão
+// Jogar item de um slot do inventÃ¡rio no chÃ£o
 stock VRP_DropInventorySlot(playerid, slot, amount = 1)
 {
 	if (!VRP_IsCharacterLoaded(playerid) || amount <= 0) return -1;
@@ -59,33 +59,41 @@ stock VRP_DropInventorySlot(playerid, slot, amount = 1)
 	return dropId;
 }
 
-// Encontrar drop mais próximo via IsPlayerInRangeOfPoint
+// Encontrar drop mais prÃ³ximo via IsPlayerInRangeOfPoint
 stock VRP_GetPlayerNearestDrop(playerid, Float:range = 2.0)
 {
 	if (!IsPlayerConnected(playerid)) return -1;
 
 	new vw = GetPlayerVirtualWorld(playerid);
 	new interior = GetPlayerInterior(playerid);
+	new nearestDrop = -1;
+	new Float:nearestDistance = 999999.0;
 
 	foreach (new i : VRP_DropsIter)
 	{
 		if (GroundDrops[i][dropVW] != vw || GroundDrops[i][dropInterior] != interior) continue;
 		if (IsPlayerInRangeOfPoint(playerid, range, GroundDrops[i][dropX], GroundDrops[i][dropY], GroundDrops[i][dropZ]))
 		{
-			return i;
+			new Float:distance = GetPlayerDistanceFromPoint(playerid,
+				GroundDrops[i][dropX], GroundDrops[i][dropY], GroundDrops[i][dropZ]);
+			if (distance < nearestDistance)
+			{
+				nearestDistance = distance;
+				nearestDrop = i;
+			}
 		}
 	}
-	return -1;
+	return nearestDrop;
 }
 
-// Pegar drop do chão
+// Pegar drop do chÃ£o
 stock bool:VRP_PickupGroundDrop(playerid, dropId)
 {
 	if (!VRP_IsCharacterLoaded(playerid) || !Iter_Contains(VRP_DropsIter, dropId)) return false;
 
 	if (!VRP_GiveItem(playerid, GroundDrops[dropId][dropItemName], GroundDrops[dropId][dropAmount], GroundDrops[dropId][dropMetadata]))
 	{
-		return false; // Inventário cheio ou excedeu peso máximo
+		return false; // InventÃ¡rio cheio ou excedeu peso mÃ¡ximo
 	}
 
 	new itemName[32], amount, meta[128];

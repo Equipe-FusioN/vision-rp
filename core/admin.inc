@@ -17,6 +17,13 @@ enum E_VRP_REPORT_DATA
 
 static bool:PlayerAdminDuty[MAX_PLAYERS];
 static PlayerAdminJailSec[MAX_PLAYERS];
+static bool:PlayerAdminJailLoaded[MAX_PLAYERS];
+
+forward VRP_OnPlayerAdminJailLoaded(playerid, characterId);
+stock bool:VRP_IsPlayerAdminJailLoaded(playerid)
+{
+	return (VRP_IsCharacterLoaded(playerid) && PlayerAdminJailLoaded[playerid]);
+}
 static ReportList[VRP_MAX_REPORTS][E_VRP_REPORT_DATA];
 
 // Callbacks Headless
@@ -29,11 +36,17 @@ forward VRP_OnReportClaimed(reportId, adminId);
 forward VRP_OnReportClosed(reportId, adminId);
 
 // Admin Duty
-stock bool:VRP_IsPlayerAdminDuty(playerid) return PlayerAdminDuty[playerid];
+stock bool:VRP_IsPlayerAdminDuty(playerid)
+{
+	return (VRP_IsAccountLogged(playerid)
+		&& VRP_GetAccountAdminLevel(playerid) > 0
+		&& PlayerAdminDuty[playerid]);
+}
 
 stock bool:VRP_SetPlayerAdminDuty(playerid, bool:onDuty)
 {
-	if (!VRP_IsAccountLogged(playerid) || VRP_GetAccountAdminLevel(playerid) <= 0) return false;
+	if (!VRP_IsAccountLogged(playerid)) return false;
+	if (onDuty && VRP_GetAccountAdminLevel(playerid) <= 0) return false;
 	PlayerAdminDuty[playerid] = onDuty;
 	CallLocalFunction("VRP_OnAdminDutyChanged", "db", playerid, onDuty);
 	return true;
@@ -42,6 +55,8 @@ stock bool:VRP_SetPlayerAdminDuty(playerid, bool:onDuty)
 // Banimentos Persistentes (durationSec = 0 para permanente)
 stock VRP_BanAccount(targetAccountId, adminAccountId, const reason[], durationSec = 0)
 {
+	if (targetAccountId <= 0 || adminAccountId < 0 || durationSec < 0) return 0;
+
 	new expiresAt = (durationSec > 0) ? (gettime() + durationSec) : 0;
 
 	new query[384];
@@ -57,6 +72,8 @@ stock VRP_BanAccount(targetAccountId, adminAccountId, const reason[], durationSe
 
 stock VRP_UnbanAccount(targetAccountId)
 {
+	if (targetAccountId <= 0) return 0;
+
 	new query[192];
 	mysql_format(VRP_GetDatabase(), query, sizeof(query),
 		"UPDATE `vrp_accounts` SET `is_banned` = 0, `ban_reason` = '', `ban_expires_at` = 0 WHERE `id` = %d",
@@ -66,9 +83,11 @@ stock VRP_UnbanAccount(targetAccountId)
 	return 1;
 }
 
-// Warns (Advertências na Conta)
+// Warns (AdvertÃªncias na Conta)
 stock VRP_AddAccountWarn(targetAccountId, adminAccountId, const reason[])
 {
+	if (targetAccountId <= 0 || adminAccountId <= 0 || !strlen(reason)) return 0;
+
 	new query[320];
 	mysql_format(VRP_GetDatabase(), query, sizeof(query),
 		"INSERT INTO `vrp_account_warns` (`account_id`, `admin_account_id`, `reason`) VALUES (%d, %d, '%e')",
@@ -78,10 +97,10 @@ stock VRP_AddAccountWarn(targetAccountId, adminAccountId, const reason[])
 	return 1;
 }
 
-// Prisão Administrativa (Admin Jail)
+// PrisÃ£o Administrativa (Admin Jail)
 stock bool:VRP_SetPlayerAdminJail(playerid, seconds, const reason[] = "Rule Violation")
 {
-	if (!VRP_IsCharacterLoaded(playerid) || seconds <= 0) return false;
+	if (!VRP_IsPlayerAdminJailLoaded(playerid) || seconds <= 0) return false;
 
 	PlayerAdminJailSec[playerid] = seconds;
 
@@ -96,11 +115,15 @@ stock bool:VRP_SetPlayerAdminJail(playerid, seconds, const reason[] = "Rule Viol
 	return true;
 }
 
-stock VRP_GetPlayerAdminJailTime(playerid) return PlayerAdminJailSec[playerid];
+stock VRP_GetPlayerAdminJailTime(playerid)
+{
+	if (!VRP_IsPlayerAdminJailLoaded(playerid)) return 0;
+	return PlayerAdminJailSec[playerid];
+}
 
 ptask VRP_AdminJailTick[1000](playerid)
 {
-	if (!VRP_IsCharacterLoaded(playerid) || PlayerAdminJailSec[playerid] <= 0) return;
+	if (!VRP_IsPlayerAdminJailLoaded(playerid) || PlayerAdminJailSec[playerid] <= 0) return;
 
 	PlayerAdminJailSec[playerid]--;
 	if (PlayerAdminJailSec[playerid] <= 0)
@@ -143,7 +166,11 @@ stock VRP_CreateReport(playerid, const reason[])
 
 stock bool:VRP_ClaimReport(reportId, adminId)
 {
+	if (!VRP_IsAccountLogged(adminId) || VRP_GetAccountAdminLevel(adminId) <= 0) return false;
 	if (reportId < 0 || reportId >= VRP_MAX_REPORTS || !ReportList[reportId][repActive]) return false;
+	if (ReportList[reportId][repClaimedByID] != INVALID_PLAYER_ID
+		&& ReportList[reportId][repClaimedByID] != adminId) return false;
+
 	ReportList[reportId][repClaimedByID] = adminId;
 	CallLocalFunction("VRP_OnReportClaimed", "dd", reportId, adminId);
 	return true;
@@ -151,7 +178,10 @@ stock bool:VRP_ClaimReport(reportId, adminId)
 
 stock bool:VRP_CloseReport(reportId, adminId = INVALID_PLAYER_ID)
 {
+	if (adminId != INVALID_PLAYER_ID
+		&& (!VRP_IsAccountLogged(adminId) || VRP_GetAccountAdminLevel(adminId) <= 0)) return false;
 	if (reportId < 0 || reportId >= VRP_MAX_REPORTS || !ReportList[reportId][repActive]) return false;
+
 	ReportList[reportId][repActive] = false;
 	CallLocalFunction("VRP_OnReportClosed", "dd", reportId, adminId);
 	return true;
@@ -164,15 +194,22 @@ hook VRP_OnCharacterLoaded(playerid, characterId)
 		"SELECT `admin_jail_sec` FROM `vrp_characters` WHERE `id` = %d LIMIT 1",
 		characterId
 	);
-	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnAdminJailLoad", "d", playerid);
+	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnAdminJailLoad", "ddd",
+		playerid, VRP_GetPlayerSessionToken(playerid), characterId
+	);
 	return 1;
 }
 
-forward VRP_Internal_OnAdminJailLoad(playerid);
-public VRP_Internal_OnAdminJailLoad(playerid)
+forward VRP_Internal_OnAdminJailLoad(playerid, sessionToken, characterId);
+public VRP_Internal_OnAdminJailLoad(playerid, sessionToken, characterId)
 {
-	if (!IsPlayerConnected(playerid) || cache_num_rows() == 0) return 0;
+	if (!VRP_IsPlayerSessionValid(playerid, sessionToken)
+		|| !VRP_IsCharacterLoaded(playerid)
+		|| VRP_GetCharacterID(playerid) != characterId
+		|| cache_num_rows() == 0) return 0;
 	cache_get_value_name_int(0, "admin_jail_sec", PlayerAdminJailSec[playerid]);
+	PlayerAdminJailLoaded[playerid] = true;
+	CallLocalFunction("VRP_OnPlayerAdminJailLoaded", "dd", playerid, characterId);
 
 	if (PlayerAdminJailSec[playerid] > 0)
 	{
@@ -185,12 +222,13 @@ hook OnPlayerConnect(playerid)
 {
 	PlayerAdminDuty[playerid] = false;
 	PlayerAdminJailSec[playerid] = 0;
+	PlayerAdminJailLoaded[playerid] = false;
 	return 1;
 }
 
 hook OnPlayerDisconnect(playerid, reason)
 {
-	if (VRP_IsCharacterLoaded(playerid) && PlayerAdminJailSec[playerid] > 0)
+	if (VRP_IsPlayerAdminJailLoaded(playerid) && PlayerAdminJailSec[playerid] > 0)
 	{
 		new query[160];
 		mysql_format(VRP_GetDatabase(), query, sizeof(query),

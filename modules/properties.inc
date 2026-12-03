@@ -33,22 +33,55 @@ enum E_VRP_PROP_STORAGE_SLOT
 
 static PropertyData[VRP_MAX_PROPERTIES][E_VRP_PROPERTY_DATA];
 static PropertyStorage[VRP_MAX_PROPERTIES][VRP_PROPERTY_STORAGE_SLOTS][E_VRP_PROP_STORAGE_SLOT];
+static bool:PropertyStorageLoaded[VRP_MAX_PROPERTIES];
+static bool:PropertyStorageMutationPending[VRP_MAX_PROPERTIES];
+static bool:VRP_PropertiesLoaded;
+static PropertyLoadToken;
 new Iterator:VRP_Properties<VRP_MAX_PROPERTIES>;
+
+forward VRP_OnPropertyStorageLoaded(propId);
+stock bool:VRP_ArePropertiesLoaded()
+{
+	return VRP_PropertiesLoaded;
+}
+
+stock bool:VRP_IsPropertyStorageLoaded(propId)
+{
+	return (VRP_PropertiesLoaded && propId >= 0 && propId < VRP_MAX_PROPERTIES
+		&& Iter_Contains(VRP_Properties, propId) && PropertyStorageLoaded[propId]);
+}
 
 // Callbacks Headless
 forward VRP_OnPropertiesLoaded(count);
 forward VRP_OnPropertyPurchased(playerid, propId);
+forward VRP_OnPropertyPurchaseResult(playerid, propId, bool:success);
+forward VRP_OnPropertySafeCashChanged(playerid, propId, amount, bool:deposit, bool:success);
 forward VRP_OnPropertyLockChanged(propId, bool:locked);
 forward VRP_OnPropertyStorageUpdated(propId);
+forward VRP_OnPropStorageMutationResult(propId, slot, bool:success);
 
 stock VRP_LoadAllProperties()
 {
-	mysql_tquery(VRP_GetDatabase(), "SELECT * FROM `vrp_properties`", "VRP_Internal_OnPropsLoaded");
+	VRP_PropertiesLoaded = false;
+	PropertyLoadToken++;
+	if (PropertyLoadToken <= 0) PropertyLoadToken = 1;
+
+	for (new i = 0; i < VRP_MAX_PROPERTIES; i++)
+	{
+		if (Iter_Contains(VRP_Properties, i)) Iter_Remove(VRP_Properties, i);
+		PropertyStorageLoaded[i] = false;
+		for (new slot = 0; slot < VRP_PROPERTY_STORAGE_SLOTS; slot++)
+		{
+			PropertyStorage[i][slot][pSlotUsed] = false;
+		}
+	}
+	mysql_tquery(VRP_GetDatabase(), "SELECT * FROM `vrp_properties`", "VRP_Internal_OnPropsLoaded", "d", PropertyLoadToken);
 }
 
-forward VRP_Internal_OnPropsLoaded();
-public VRP_Internal_OnPropsLoaded()
+forward VRP_Internal_OnPropsLoaded(loadToken);
+public VRP_Internal_OnPropsLoaded(loadToken)
 {
+	if (loadToken != PropertyLoadToken) return 0;
 	new rows = cache_num_rows();
 	for (new i = 0; i < rows && i < VRP_MAX_PROPERTIES; i++)
 	{
@@ -69,21 +102,28 @@ public VRP_Internal_OnPropsLoaded()
 
 		Iter_Add(VRP_Properties, i);
 
-		// Carrega os itens do ba� da propriedade
+		PropertyStorageLoaded[i] = false;
+
+		// Carrega os itens do baú da propriedade
 		new query[160];
 		mysql_format(VRP_GetDatabase(), query, sizeof(query),
 			"SELECT `slot`, `item_name`, `amount`, `metadata` FROM `vrp_property_storage` WHERE `property_id` = %d",
 			PropertyData[i][propDbID]
 		);
-		mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnPropStorageLoad", "d", i);
+		mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnPropStorageLoad", "ddd",
+			i, loadToken, PropertyData[i][propDbID]);
 	}
+	VRP_PropertiesLoaded = true;
 	CallLocalFunction("VRP_OnPropertiesLoaded", "d", rows);
 	return 1;
 }
 
-forward VRP_Internal_OnPropStorageLoad(propId);
-public VRP_Internal_OnPropStorageLoad(propId)
+forward VRP_Internal_OnPropStorageLoad(propId, loadToken, propertyDbId);
+public VRP_Internal_OnPropStorageLoad(propId, loadToken, propertyDbId)
 {
+	if (loadToken != PropertyLoadToken || propId < 0 || propId >= VRP_MAX_PROPERTIES
+		|| !Iter_Contains(VRP_Properties, propId)
+		|| PropertyData[propId][propDbID] != propertyDbId) return 0;
 	new rows = cache_num_rows();
 	for (new i = 0; i < rows; i++)
 	{
@@ -97,33 +137,56 @@ public VRP_Internal_OnPropStorageLoad(propId)
 			cache_get_value_name(i, "metadata", PropertyStorage[propId][slot][pSlotMetadata], 128);
 		}
 	}
+	PropertyStorageLoaded[propId] = true;
+	CallLocalFunction("VRP_OnPropertyStorageLoaded", "d", propId);
 	return 1;
 }
 
 stock VRP_GetPlayerNearestProperty(playerid, Float:range = 2.0, &bool:isExit = false)
 {
+	if (!IsPlayerConnected(playerid) || !VRP_ArePropertiesLoaded()) return -1;
+
 	new vw = GetPlayerVirtualWorld(playerid);
 	new interior = GetPlayerInterior(playerid);
+	new nearestProperty = -1;
+	new bool:nearestIsExit = false;
+	new Float:nearestDistance = 999999.0;
 
 	foreach (new i : VRP_Properties)
 	{
-		if (vw == 0 && interior == 0 && IsPlayerInRangeOfPoint(playerid, range, PropertyData[i][propExtX], PropertyData[i][propExtY], PropertyData[i][propExtZ]))
+		if (vw == 0 && interior == 0
+			&& IsPlayerInRangeOfPoint(playerid, range, PropertyData[i][propExtX], PropertyData[i][propExtY], PropertyData[i][propExtZ]))
 		{
-			isExit = false;
-			return i;
+			new Float:distance = GetPlayerDistanceFromPoint(playerid,
+				PropertyData[i][propExtX], PropertyData[i][propExtY], PropertyData[i][propExtZ]);
+			if (distance < nearestDistance)
+			{
+				nearestDistance = distance;
+				nearestProperty = i;
+				nearestIsExit = false;
+			}
 		}
-		if (vw == PropertyData[i][propVW] && interior == PropertyData[i][propInterior] && IsPlayerInRangeOfPoint(playerid, range, PropertyData[i][propIntX], PropertyData[i][propIntY], PropertyData[i][propIntZ]))
+		if (vw == PropertyData[i][propVW] && interior == PropertyData[i][propInterior]
+			&& IsPlayerInRangeOfPoint(playerid, range, PropertyData[i][propIntX], PropertyData[i][propIntY], PropertyData[i][propIntZ]))
 		{
-			isExit = true;
-			return i;
+			new Float:distance = GetPlayerDistanceFromPoint(playerid,
+				PropertyData[i][propIntX], PropertyData[i][propIntY], PropertyData[i][propIntZ]);
+			if (distance < nearestDistance)
+			{
+				nearestDistance = distance;
+				nearestProperty = i;
+				nearestIsExit = true;
+			}
 		}
 	}
-	return -1;
+	isExit = nearestIsExit;
+	return nearestProperty;
 }
 
 stock bool:VRP_EnterProperty(playerid, propId)
 {
-	if (!Iter_Contains(VRP_Properties, propId) || PropertyData[propId][propLocked]) return false;
+	if (!VRP_IsCharacterLoaded(playerid) || !VRP_ArePropertiesLoaded()
+		|| !Iter_Contains(VRP_Properties, propId) || PropertyData[propId][propLocked]) return false;
 
 	SetPlayerInterior(playerid, PropertyData[propId][propInterior]);
 	SetPlayerVirtualWorld(playerid, PropertyData[propId][propVW]);
@@ -133,7 +196,8 @@ stock bool:VRP_EnterProperty(playerid, propId)
 
 stock bool:VRP_ExitProperty(playerid, propId)
 {
-	if (!Iter_Contains(VRP_Properties, propId) || PropertyData[propId][propLocked]) return false;
+	if (!VRP_IsCharacterLoaded(playerid) || !VRP_ArePropertiesLoaded()
+		|| !Iter_Contains(VRP_Properties, propId) || PropertyData[propId][propLocked]) return false;
 
 	SetPlayerInterior(playerid, 0);
 	SetPlayerVirtualWorld(playerid, 0);
@@ -143,25 +207,85 @@ stock bool:VRP_ExitProperty(playerid, propId)
 
 stock bool:VRP_BuyProperty(playerid, propId)
 {
-	if (!Iter_Contains(VRP_Properties, propId) || PropertyData[propId][propOwnerCharID] != 0) return false;
-	if (!VRP_TakeBank(playerid, PropertyData[propId][propPrice], "Property Purchase")) return false;
+	if (!VRP_IsEconomyLoaded(playerid) || !VRP_ArePropertiesLoaded()
+		|| !Iter_Contains(VRP_Properties, propId)
+		|| PropertyData[propId][propOwnerCharID] != 0) return false;
 
-	PropertyData[propId][propOwnerCharID] = VRP_GetCharacterID(playerid);
-
-	new query[160];
+	new query[384];
 	mysql_format(VRP_GetDatabase(), query, sizeof(query),
-		"UPDATE `vrp_properties` SET `owner_char_id` = %d WHERE `id` = %d",
-		PropertyData[propId][propOwnerCharID], PropertyData[propId][propDbID]
+		"UPDATE `vrp_properties` AS p \
+		INNER JOIN `vrp_characters` AS c ON c.`id` = %d \
+		SET p.`owner_char_id` = c.`id`, c.`bank` = c.`bank` - p.`price` \
+		WHERE p.`id` = %d AND p.`owner_char_id` = 0 AND c.`bank` >= p.`price`",
+		VRP_GetCharacterID(playerid), PropertyData[propId][propDbID]
+	);
+	mysql_tquery(VRP_GetDatabase(), query, "VRP_Intern_OnPropertyBuyUpdated", "dddd",
+		playerid, propId, VRP_GetPlayerSessionToken(playerid), VRP_GetCharacterID(playerid)
+	);
+	return true;
+}
+
+forward VRP_Intern_OnPropertyBuyUpdated(playerid, propId, sessionToken, characterId);
+public VRP_Intern_OnPropertyBuyUpdated(playerid, propId, sessionToken, characterId)
+{
+	if (cache_affected_rows() <= 0)
+	{
+		if (VRP_IsPlayerSessionValid(playerid, sessionToken))
+			CallLocalFunction("VRP_OnPropertyPurchaseResult", "ddd", playerid, propId, 0);
+		return 0;
+	}
+	if (propId < 0 || propId >= VRP_MAX_PROPERTIES || !Iter_Contains(VRP_Properties, propId)) return 0;
+
+	new query[192];
+	mysql_format(VRP_GetDatabase(), query, sizeof(query),
+		"SELECT p.`price`, c.`bank` FROM `vrp_properties` AS p \
+		INNER JOIN `vrp_characters` AS c ON c.`id` = p.`owner_char_id` \
+		WHERE p.`id` = %d AND p.`owner_char_id` = %d LIMIT 1",
+		PropertyData[propId][propDbID], characterId
+	);
+	mysql_tquery(VRP_GetDatabase(), query, "VRP_Intern_OnPropertyBuyFetch", "dddd",
+		playerid, propId, sessionToken, characterId
+	);
+	return 1;
+}
+
+forward VRP_Intern_OnPropertyBuyFetch(playerid, propId, sessionToken, characterId);
+public VRP_Intern_OnPropertyBuyFetch(playerid, propId, sessionToken, characterId)
+{
+	if (cache_num_rows() == 0 || propId < 0 || propId >= VRP_MAX_PROPERTIES)
+	{
+		if (VRP_IsPlayerSessionValid(playerid, sessionToken))
+			CallLocalFunction("VRP_OnPropertyPurchaseResult", "ddd", playerid, propId, 0);
+		return 0;
+	}
+
+	new price, newBank;
+	cache_get_value_name_int(0, "price", price);
+	cache_get_value_name_int(0, "bank", newBank);
+	PropertyData[propId][propOwnerCharID] = characterId;
+
+	new query[256];
+	mysql_format(VRP_GetDatabase(), query, sizeof(query),
+		"INSERT INTO `vrp_bank_transactions` (`character_id`, `type`, `amount`, `description`) VALUES (%d, 'debit', %d, 'Property Purchase')",
+		characterId, price
 	);
 	mysql_tquery(VRP_GetDatabase(), query);
 
+	if (!VRP_IsPlayerSessionValid(playerid, sessionToken)
+		|| !VRP_IsCharacterLoaded(playerid)
+		|| VRP_GetCharacterID(playerid) != characterId
+		|| !VRP_IsEconomyLoaded(playerid)) return 1;
+
+	VRP_ApplyBankBalanceUpdate(playerid, newBank, "Property Purchase");
 	CallLocalFunction("VRP_OnPropertyPurchased", "dd", playerid, propId);
-	return true;
+	CallLocalFunction("VRP_OnPropertyPurchaseResult", "ddd", playerid, propId, 1);
+	return 1;
 }
 
 stock bool:VRP_TogglePropertyLock(playerid, propId)
 {
-	if (!Iter_Contains(VRP_Properties, propId)) return false;
+	if (!VRP_IsCharacterLoaded(playerid) || !VRP_ArePropertiesLoaded()
+		|| !Iter_Contains(VRP_Properties, propId)) return false;
 	if (PropertyData[propId][propOwnerCharID] != VRP_GetCharacterID(playerid)) return false;
 
 	PropertyData[propId][propLocked] = !PropertyData[propId][propLocked];
@@ -172,48 +296,117 @@ stock bool:VRP_TogglePropertyLock(playerid, propId)
 // Cofre Financeiro da Propriedade
 stock VRP_GetPropertySafeCash(propId)
 {
-	if (!Iter_Contains(VRP_Properties, propId)) return 0;
+	if (!VRP_ArePropertiesLoaded() || !Iter_Contains(VRP_Properties, propId)) return 0;
 	return PropertyData[propId][propSafeCash];
+}
+
+static stock bool:VRP_Intern_ChangePropSafeCash(playerid, propId, amount, bool:deposit)
+{
+	if (!VRP_IsEconomyLoaded(playerid) || !VRP_ArePropertiesLoaded()
+		|| !Iter_Contains(VRP_Properties, propId) || amount <= 0) return false;
+
+	new characterId = VRP_GetCharacterID(playerid);
+	if (PropertyData[propId][propOwnerCharID] != characterId) return false;
+
+	new query[512];
+	if (deposit)
+	{
+		mysql_format(VRP_GetDatabase(), query, sizeof(query),
+			"UPDATE `vrp_properties` AS p \
+			INNER JOIN `vrp_characters` AS c ON c.`id` = %d \
+			SET p.`safe_cash` = p.`safe_cash` + %d, c.`cash` = c.`cash` - %d \
+			WHERE p.`id` = %d AND p.`owner_char_id` = %d AND c.`cash` >= %d",
+			characterId, amount, amount, PropertyData[propId][propDbID], characterId, amount
+		);
+	}
+	else
+	{
+		mysql_format(VRP_GetDatabase(), query, sizeof(query),
+			"UPDATE `vrp_properties` AS p \
+			INNER JOIN `vrp_characters` AS c ON c.`id` = %d \
+			SET p.`safe_cash` = p.`safe_cash` - %d, c.`cash` = c.`cash` + %d \
+			WHERE p.`id` = %d AND p.`owner_char_id` = %d AND p.`safe_cash` >= %d",
+			characterId, amount, amount, PropertyData[propId][propDbID], characterId, amount
+		);
+	}
+
+	mysql_tquery(VRP_GetDatabase(), query, "VRP_Intern_OnPropertSafeCashUpd", "ddddddd",
+		playerid, propId, VRP_GetPlayerSessionToken(playerid), characterId, amount, deposit, PropertyData[propId][propDbID]
+	);
+	return true;
 }
 
 stock bool:VRP_DepositPropertySafe(playerid, propId, amount)
 {
-	if (!Iter_Contains(VRP_Properties, propId) || amount <= 0) return false;
-	if (!VRP_TakeCash(playerid, amount, "Property Safe Deposit")) return false;
-
-	PropertyData[propId][propSafeCash] += amount;
-
-	new query[160];
-	mysql_format(VRP_GetDatabase(), query, sizeof(query),
-		"UPDATE `vrp_properties` SET `safe_cash` = %d WHERE `id` = %d",
-		PropertyData[propId][propSafeCash], PropertyData[propId][propDbID]
-	);
-	mysql_tquery(VRP_GetDatabase(), query);
-	return true;
+	return VRP_Intern_ChangePropSafeCash(playerid, propId, amount, true);
 }
 
 stock bool:VRP_WithdrawPropertySafe(playerid, propId, amount)
 {
-	if (!Iter_Contains(VRP_Properties, propId) || amount <= 0) return false;
-	if (PropertyData[propId][propOwnerCharID] != VRP_GetCharacterID(playerid)) return false;
-	if (PropertyData[propId][propSafeCash] < amount) return false;
-
-	PropertyData[propId][propSafeCash] -= amount;
-	VRP_GiveCash(playerid, amount, "Property Safe Withdraw");
-
-	new query[160];
-	mysql_format(VRP_GetDatabase(), query, sizeof(query),
-		"UPDATE `vrp_properties` SET `safe_cash` = %d WHERE `id` = %d",
-		PropertyData[propId][propSafeCash], PropertyData[propId][propDbID]
-	);
-	mysql_tquery(VRP_GetDatabase(), query);
-	return true;
+	return VRP_Intern_ChangePropSafeCash(playerid, propId, amount, false);
 }
 
-// Ba� de Itens da Propriedade
-stock bool:VRP_PutItemInPropertyStorage(propId, const itemName[], amount = 1, const metadata[] = "")
+forward VRP_Intern_OnPropertSafeCashUpd(playerid, propId, sessionToken, characterId, amount, deposit, propertyDbId);
+public VRP_Intern_OnPropertSafeCashUpd(playerid, propId, sessionToken, characterId, amount, deposit, propertyDbId)
 {
-	if (!Iter_Contains(VRP_Properties, propId) || amount <= 0) return false;
+	if (cache_affected_rows() <= 0)
+	{
+		if (VRP_IsPlayerSessionValid(playerid, sessionToken))
+			CallLocalFunction("VRP_OnPropertySafeCashChanged", "ddddd", playerid, propId, amount, deposit, 0);
+		return 0;
+	}
+
+	new query[192];
+	mysql_format(VRP_GetDatabase(), query, sizeof(query),
+		"SELECT p.`safe_cash`, c.`cash` FROM `vrp_properties` AS p \
+		INNER JOIN `vrp_characters` AS c ON c.`id` = p.`owner_char_id` \
+		WHERE p.`id` = %d AND p.`owner_char_id` = %d LIMIT 1",
+		propertyDbId, characterId
+	);
+	mysql_tquery(VRP_GetDatabase(), query, "VRP_Intern_OnPropSafeCashFetch", "dddddddd",
+		playerid, propId, sessionToken, characterId, amount, deposit, propertyDbId, 1
+	);
+	return 1;
+}
+
+forward VRP_Intern_OnPropSafeCashFetch(playerid, propId, sessionToken, characterId, amount, deposit, propertyDbId, success);
+public VRP_Intern_OnPropSafeCashFetch(playerid, propId, sessionToken, characterId, amount, deposit, propertyDbId, success)
+{
+	if (cache_num_rows() == 0) return 0;
+
+	new safeCash, newCash;
+	cache_get_value_name_int(0, "safe_cash", safeCash);
+	cache_get_value_name_int(0, "cash", newCash);
+
+	if (propId >= 0 && propId < VRP_MAX_PROPERTIES
+		&& Iter_Contains(VRP_Properties, propId)
+		&& PropertyData[propId][propDbID] == propertyDbId)
+	{
+		PropertyData[propId][propSafeCash] = safeCash;
+	}
+
+	if (VRP_IsPlayerSessionValid(playerid, sessionToken)
+		&& VRP_IsCharacterLoaded(playerid)
+		&& VRP_GetCharacterID(playerid) == characterId
+		&& VRP_IsEconomyLoaded(playerid))
+	{
+		if (deposit)
+			VRP_ApplyCashBalanceUpdate(playerid, newCash, "Property Safe Deposit");
+		else
+			VRP_ApplyCashBalanceUpdate(playerid, newCash, "Property Safe Withdraw");
+		CallLocalFunction("VRP_OnPropertySafeCashChanged", "ddddd", playerid, propId, amount, deposit, success);
+	}
+	return 1;
+}
+
+// Baú de Itens da Propriedade
+stock bool:VRP_PutItemInPropertyStorage(playerid, propId, const itemName[], amount = 1, const metadata[] = "")
+{
+	if (!VRP_IsCharacterLoaded(playerid) || !VRP_IsPropertyStorageLoaded(propId)
+		|| PropertyStorageMutationPending[propId] || amount <= 0
+		|| VRP_GetItemIdByName(itemName) == -1 || strlen(itemName) >= 32
+		|| strlen(metadata) >= 128) return false;
+	if (PropertyData[propId][propOwnerCharID] != VRP_GetCharacterID(playerid)) return false;
 
 	for (new i = 0; i < VRP_PROPERTY_STORAGE_SLOTS; i++)
 	{
@@ -223,61 +416,100 @@ stock bool:VRP_PutItemInPropertyStorage(propId, const itemName[], amount = 1, co
 			format(PropertyStorage[propId][i][pSlotItemName], 32, "%s", itemName);
 			PropertyStorage[propId][i][pSlotAmount] = amount;
 			format(PropertyStorage[propId][i][pSlotMetadata], 128, "%s", metadata);
-
-			new query[384];
+			new query[512];
 			mysql_format(VRP_GetDatabase(), query, sizeof(query),
 				"INSERT INTO `vrp_property_storage` (`property_id`, `slot`, `item_name`, `amount`, `metadata`) VALUES (%d, %d, '%e', %d, '%e')",
-				PropertyData[propId][propDbID], i, itemName, amount, metadata
-			);
-			mysql_tquery(VRP_GetDatabase(), query);
-
-			CallLocalFunction("VRP_OnPropertyStorageUpdated", "d", propId);
+				PropertyData[propId][propDbID], i, itemName, amount, metadata);
+			PropertyStorageMutationPending[propId] = true;
+			mysql_tquery(VRP_GetDatabase(), query, "VRP_Intern_OnPropStoragePutSave", "dddss",
+				PropertyData[propId][propDbID], i, amount, itemName, metadata);
 			return true;
 		}
 	}
 	return false;
 }
 
+forward VRP_Intern_OnPropStoragePutSave(propertyDbId, slot, amount, const itemName[], const metadata[]);
+public VRP_Intern_OnPropStoragePutSave(propertyDbId, slot, amount, const itemName[], const metadata[])
+{
+	new bool:success = (cache_affected_rows() > 0);
+	foreach (new i : VRP_Properties)
+	{
+		if (PropertyData[i][propDbID] != propertyDbId) continue;
+		PropertyStorageMutationPending[i] = false;
+		CallLocalFunction("VRP_OnPropStorageMutationResult", "ddd", i, slot, success);
+		if (!success && slot >= 0 && slot < VRP_PROPERTY_STORAGE_SLOTS)
+			PropertyStorage[i][slot][pSlotUsed] = false;
+		if (success) CallLocalFunction("VRP_OnPropertyStorageUpdated", "d", i);
+		return success;
+	}
+	return success;
+}
+
+// Retira itens em uma transação InnoDB: baú e inventário são alterados juntos.
 stock bool:VRP_TakeItemFromPropertyStorage(playerid, propId, slot, amount = 1)
 {
-	if (!Iter_Contains(VRP_Properties, propId)) return false;
-	if (slot < 0 || slot >= VRP_PROPERTY_STORAGE_SLOTS || !PropertyStorage[propId][slot][pSlotUsed]) return false;
-	if (PropertyStorage[propId][slot][pSlotAmount] < amount) return false;
+	if (!VRP_IsCharacterLoaded(playerid) || !VRP_IsPropertyStorageLoaded(propId)
+		|| PropertyStorageMutationPending[propId] || amount <= 0
+		|| slot < 0 || slot >= VRP_PROPERTY_STORAGE_SLOTS
+		|| !PropertyStorage[propId][slot][pSlotUsed]
+		|| PropertyStorage[propId][slot][pSlotAmount] < amount) return false;
+	if (PropertyData[propId][propOwnerCharID] != VRP_GetCharacterID(playerid)) return false;
 
-	if (!VRP_GiveItem(playerid, PropertyStorage[propId][slot][pSlotItemName], amount, PropertyStorage[propId][slot][pSlotMetadata]))
-	{
-		return false; // Invent�rio do jogador cheio
-	}
+	new itemName[32], metadata[128], inventorySlot, bool:merge;
+	format(itemName, sizeof(itemName), "%s", PropertyStorage[propId][slot][pSlotItemName]);
+	format(metadata, sizeof(metadata), "%s", PropertyStorage[propId][slot][pSlotMetadata]);
+	if (!VRP_Intern_BeginExternItemTrans(playerid, itemName, amount, metadata, inventorySlot, merge))
+		return false;
 
-	PropertyStorage[propId][slot][pSlotAmount] -= amount;
-	if (PropertyStorage[propId][slot][pSlotAmount] <= 0)
-	{
-		PropertyStorage[propId][slot][pSlotUsed] = false;
-
-		new query[160];
-		mysql_format(VRP_GetDatabase(), query, sizeof(query),
-			"DELETE FROM `vrp_property_storage` WHERE `property_id` = %d AND `slot` = %d",
-			PropertyData[propId][propDbID], slot
-		);
-		mysql_tquery(VRP_GetDatabase(), query);
-	}
-	else
-	{
-		new query[192];
-		mysql_format(VRP_GetDatabase(), query, sizeof(query),
-			"UPDATE `vrp_property_storage` SET `amount` = %d WHERE `property_id` = %d AND `slot` = %d",
-			PropertyStorage[propId][slot][pSlotAmount], PropertyData[propId][propDbID], slot
-		);
-		mysql_tquery(VRP_GetDatabase(), query);
-	}
-
-	CallLocalFunction("VRP_OnPropertyStorageUpdated", "d", propId);
+	PropertyStorageMutationPending[propId] = true;
+	new query[256];
+	mysql_format(VRP_GetDatabase(), query, sizeof(query),
+		"CALL `vrp_take_property_item`(%d, %d, %d, %d, %d, %d)",
+		VRP_GetCharacterID(playerid), PropertyData[propId][propDbID], slot, amount, inventorySlot, merge);
+	mysql_tquery(VRP_GetDatabase(), query, "VRP_Intern_OnPropertyItemTaken", "dddddddddss",
+		playerid, VRP_GetPlayerSessionToken(playerid), VRP_GetCharacterID(playerid),
+		propId, PropertyData[propId][propDbID], slot, amount, inventorySlot, merge, itemName, metadata);
 	return true;
+}
+
+forward VRP_Intern_OnPropertyItemTakenn(playerid, sessionToken, characterId, propId, propertyDbId, propertySlot, amount, inventorySlot, bool:merge, const itemName[], const metadata[]);
+public VRP_Intern_OnPropertyItemTakenn(playerid, sessionToken, characterId, propId, propertyDbId, propertySlot, amount, inventorySlot, bool:merge, const itemName[], const metadata[])
+{
+	new successValue;
+	new bool:success = (mysql_errno(VRP_GetDatabase()) == 0 && cache_num_rows() > 0);
+	if (success)
+	{
+		cache_get_value_name_int(0, "success", successValue);
+		success = (successValue == 1);
+	}
+
+	if (propId >= 0 && propId < VRP_MAX_PROPERTIES
+		&& Iter_Contains(VRP_Properties, propId)
+		&& PropertyData[propId][propDbID] == propertyDbId)
+	{
+		PropertyStorageMutationPending[propId] = false;
+		if (success && propertySlot >= 0 && propertySlot < VRP_PROPERTY_STORAGE_SLOTS)
+		{
+			PropertyStorage[propId][propertySlot][pSlotAmount] -= amount;
+			if (PropertyStorage[propId][propertySlot][pSlotAmount] <= 0)
+				PropertyStorage[propId][propertySlot][pSlotUsed] = false;
+			CallLocalFunction("VRP_OnPropertyStorageUpdated", "d", propId);
+		}
+		CallLocalFunction("VRP_OnPropStorageMutationResult", "ddd", propId, propertySlot, success);
+	}
+
+	if (VRP_IsPlayerSessionValid(playerid, sessionToken)
+		&& VRP_IsCharacterLoaded(playerid) && VRP_GetCharacterID(playerid) == characterId)
+	{
+		VRP_Intern_FinishExtItemTransf(playerid, inventorySlot, itemName, amount, metadata, merge, success);
+	}
+	return success;
 }
 
 stock bool:VRP_GetPropertyStorageSlot(propId, slot, itemName[], len = sizeof(itemName), &amount = 0, metadata[] = "", metaLen = 128)
 {
-	if (!Iter_Contains(VRP_Properties, propId)) return false;
+	if (!VRP_IsPropertyStorageLoaded(propId)) return false;
     if (slot < 0 || slot >= VRP_PROPERTY_STORAGE_SLOTS || !PropertyStorage[propId][slot][pSlotUsed]) return false;
     format(itemName, len, "%s", PropertyStorage[propId][slot][pSlotItemName]);
     amount = PropertyStorage[propId][slot][pSlotAmount];

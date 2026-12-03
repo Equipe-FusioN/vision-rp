@@ -18,116 +18,136 @@ enum E_VRP_CHARACTER_DATA
 	charVW,
 	Float:charHealth,
 	Float:charArmour,
-	bool:charLoaded
+	charSessionToken,
+	bool:charLoaded,
+	bool:charPending
 };
 
 static CharacterData[MAX_PLAYERS][E_VRP_CHARACTER_DATA];
 new Iterator:VRP_ActiveChars<MAX_PLAYERS>;
 
-// Callbacks Headless
-forward VRP_OnCharacterListFetched(playerid, count);
 forward VRP_OnCharacterCreated(playerid, characterId);
+forward VRP_OnCharacterCreationFailed(playerid);
+forward VRP_OnCharacterNotFound(playerid);
+forward VRP_OnCharacterLoadFailed(playerid);
 forward VRP_OnCharacterLoaded(playerid, characterId);
 forward VRP_OnCharacterSaved(playerid, characterId);
+forward VRP_OnCharacterSaveResult(playerid, characterId, bool:success);
+forward VRP_OnCharSaveQueue(playerid, characterId);
 
-// Getters P�blicos
 stock bool:VRP_IsCharacterLoaded(playerid)
 {
-	return (IsPlayerConnected(playerid) && CharacterData[playerid][charLoaded]);
+	return (IsPlayerConnected(playerid) && CharacterData[playerid][charLoaded]
+		&& CharacterData[playerid][charID] > 0
+		&& CharacterData[playerid][charSessionToken] == VRP_GetPlayerSessionToken(playerid));
 }
 
 stock VRP_GetCharacterID(playerid)
 {
+	if (!VRP_IsCharacterLoaded(playerid)) return 0;
 	return CharacterData[playerid][charID];
 }
 
 stock VRP_GetCharacterName(playerid, name[], len = sizeof(name))
 {
+	if (!VRP_IsCharacterLoaded(playerid))
+	{
+		if (len > 0) name[0] = '\0';
+		return 0;
+	}
 	format(name, len, "%s", CharacterData[playerid][charName]);
+	return 1;
 }
 
 stock VRP_GetCharacterLastPos(playerid, &Float:x, &Float:y, &Float:z, &Float:a, &interior, &vw)
 {
+	if (!VRP_IsCharacterLoaded(playerid)) return 0;
 	x = CharacterData[playerid][charPosX];
 	y = CharacterData[playerid][charPosY];
 	z = CharacterData[playerid][charPosZ];
 	a = CharacterData[playerid][charPosA];
 	interior = CharacterData[playerid][charInterior];
 	vw = CharacterData[playerid][charVW];
-}
-
-// Listar personagens da conta (para a tela de sele��o do gamemode)
-stock VRP_FetchAccountCharacters(playerid)
-{
-	if (!VRP_IsAccountLogged(playerid)) return 0;
-
-	new query[160];
-	mysql_format(VRP_GetDatabase(), query, sizeof(query),
-		"SELECT `id`, `name`, `skin` FROM `vrp_characters` WHERE `account_id` = %d LIMIT %d",
-		VRP_GetAccountID(playerid), VRP_MAX_CHARACTERS
-	);
-	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnCharList", "d", playerid);
 	return 1;
 }
 
-forward VRP_Internal_OnCharList(playerid);
-public VRP_Internal_OnCharList(playerid)
+// Cria o único personagem da conta. O nome é sempre o username autenticado.
+stock VRP_CreateCharacter(playerid, skin, Float:x, Float:y, Float:z, Float:a = 0.0)
 {
-	if (!IsPlayerConnected(playerid)) return 0;
-	CallLocalFunction("VRP_OnCharacterListFetched", "dd", playerid, cache_num_rows());
-	return 1;
-}
+	if (!VRP_IsAccountLogged(playerid) || VRP_IsCharacterLoaded(playerid)
+		|| CharacterData[playerid][charPending] || skin < 0 || skin > 311) return 0;
 
-// Helper para o gamemode ler os resultados dentro de VRP_OnCharacterListFetched
-stock VRP_GetFetchedCharacterInfo(rowIndex, &charId, name[], len = sizeof(name), &skin = 0)
-{
-	if (rowIndex < 0 || rowIndex >= cache_num_rows()) return 0;
-	cache_get_value_name_int(rowIndex, "id", charId);
-	cache_get_value_name(rowIndex, "name", name, len);
-	cache_get_value_name_int(rowIndex, "skin", skin);
-	return 1;
-}
+	new username[MAX_PLAYER_NAME];
+	if (!VRP_GetAccountUsername(playerid, username, sizeof(username)) || !strlen(username)) return 0;
 
-// Criar novo personagem
-stock VRP_CreateCharacter(playerid, const name[], skin, Float:x, Float:y, Float:z, Float:a = 0.0)
-{
-	if (!VRP_IsAccountLogged(playerid)) return 0;
+	CharacterData[playerid][charPending] = true;
 
 	new query[384];
 	mysql_format(VRP_GetDatabase(), query, sizeof(query),
-		"INSERT INTO `vrp_characters` (`account_id`, `name`, `skin`, `pos_x`, `pos_y`, `pos_z`, `pos_a`) VALUES (%d, '%e', %d, %f, %f, %f, %f)",
-		VRP_GetAccountID(playerid), name, skin, x, y, z, a
+		"INSERT INTO vrp_characters (account_id, name, skin, pos_x, pos_y, pos_z, pos_a) VALUES (%d, '%e', %d, %f, %f, %f, %f)",
+		VRP_GetAccountID(playerid), username, skin, x, y, z, a
 	);
-	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnCharCreate", "d", playerid);
+	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnCharCreate", "ddd",
+		playerid, VRP_GetPlayerSessionToken(playerid), VRP_GetAccountID(playerid)
+	);
 	return 1;
 }
 
-forward VRP_Internal_OnCharCreate(playerid);
-public VRP_Internal_OnCharCreate(playerid)
+forward VRP_Internal_OnCharCreate(playerid, sessionToken, accountId);
+public VRP_Internal_OnCharCreate(playerid, sessionToken, accountId)
 {
-	if (!IsPlayerConnected(playerid)) return 0;
-	CallLocalFunction("VRP_OnCharacterCreated", "dd", playerid, cache_insert_id());
+	if (!VRP_IsPlayerSessionValid(playerid, sessionToken)) return 0;
+
+	// A sessão ainda é a mesma, então podemos limpar a pendência mesmo se a
+	// conta tiver sido invalidada antes da resposta do banco.
+	CharacterData[playerid][charPending] = false;
+	if (!VRP_IsAccountLogged(playerid) || VRP_GetAccountID(playerid) != accountId) return 0;
+	new characterId = cache_insert_id();
+	if (characterId <= 0)
+	{
+		CallLocalFunction("VRP_OnCharacterCreationFailed", "d", playerid);
+		return 1;
+	}
+
+	CallLocalFunction("VRP_OnCharacterCreated", "dd", playerid, characterId);
 	return 1;
 }
 
-// Carregar personagem selecionado
-stock VRP_LoadCharacter(playerid, characterId)
+// Carrega o personagem único associado à conta autenticada.
+stock VRP_LoadCharacter(playerid)
 {
-	if (!VRP_IsAccountLogged(playerid)) return 0;
+	if (!VRP_IsAccountLogged(playerid) || VRP_IsCharacterLoaded(playerid)
+		|| CharacterData[playerid][charPending]) return 0;
 
-	new query[256];
+	CharacterData[playerid][charPending] = true;
+
+	new query[192];
 	mysql_format(VRP_GetDatabase(), query, sizeof(query),
-		"SELECT * FROM `vrp_characters` WHERE `id` = %d AND `account_id` = %d LIMIT 1",
-		characterId, VRP_GetAccountID(playerid)
+		"SELECT * FROM vrp_characters WHERE account_id = %d LIMIT 1",
+		VRP_GetAccountID(playerid)
 	);
-	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnCharLoad", "d", playerid);
+	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnCharLoad", "ddd",
+		playerid, VRP_GetPlayerSessionToken(playerid), VRP_GetAccountID(playerid)
+	);
 	return 1;
 }
 
-forward VRP_Internal_OnCharLoad(playerid);
-public VRP_Internal_OnCharLoad(playerid)
+forward VRP_Internal_OnCharLoad(playerid, sessionToken, accountId);
+public VRP_Internal_OnCharLoad(playerid, sessionToken, accountId)
 {
-	if (!IsPlayerConnected(playerid) || cache_num_rows() == 0) return 0;
+	if (!VRP_IsPlayerSessionValid(playerid, sessionToken)) return 0;
+	if (!VRP_IsAccountLogged(playerid) || VRP_GetAccountID(playerid) != accountId)
+	{
+		CharacterData[playerid][charPending] = false;
+		return 0;
+	}
+
+	if (cache_num_rows() == 0)
+	{
+		CharacterData[playerid][charPending] = false;
+		CallLocalFunction("VRP_OnCharacterNotFound", "d", playerid);
+		return 1;
+	}
 
 	cache_get_value_name_int(0, "id", CharacterData[playerid][charID]);
 	cache_get_value_name(0, "name", CharacterData[playerid][charName], MAX_PLAYER_NAME);
@@ -141,20 +161,32 @@ public VRP_Internal_OnCharLoad(playerid)
 	cache_get_value_name_float(0, "health", CharacterData[playerid][charHealth]);
 	cache_get_value_name_float(0, "armour", CharacterData[playerid][charArmour]);
 
+	new currentName[MAX_PLAYER_NAME];
+	GetPlayerName(playerid, currentName, sizeof(currentName));
+	if (strcmp(currentName, CharacterData[playerid][charName], false)
+		&& !SetPlayerName(playerid, CharacterData[playerid][charName]))
+	{
+		CharacterData[playerid][charID] = 0;
+		CharacterData[playerid][charPending] = false;
+		CharacterData[playerid][charLoaded] = false;
+		CallLocalFunction("VRP_OnCharacterLoadFailed", "d", playerid);
+		return 1;
+	}
+
+	CharacterData[playerid][charSessionToken] = sessionToken;
+	CharacterData[playerid][charPending] = false;
 	CharacterData[playerid][charLoaded] = true;
 	Iter_Add(VRP_ActiveChars, playerid);
 
-	SetPlayerName(playerid, CharacterData[playerid][charName]);
 	SetPlayerSkin(playerid, CharacterData[playerid][charSkin]);
 
 	CallLocalFunction("VRP_OnCharacterLoaded", "dd", playerid, CharacterData[playerid][charID]);
 	return 1;
 }
 
-// Salvar dados do personagem
 stock VRP_SaveCharacter(playerid)
 {
-	if (!VRP_IsCharacterLoaded(playerid)) return 0;
+	if (!VRP_IsCharacterLoaded(playerid) || CharacterData[playerid][charPending]) return 0;
 
 	new Float:x, Float:y, Float:z, Float:a, Float:hp, Float:ap;
 	GetPlayerPos(playerid, x, y, z);
@@ -174,18 +206,32 @@ stock VRP_SaveCharacter(playerid)
 
 	new query[384];
 	mysql_format(VRP_GetDatabase(), query, sizeof(query),
-		"UPDATE `vrp_characters` SET `skin` = %d, `pos_x` = %f, `pos_y` = %f, `pos_z` = %f, `pos_a` = %f, `interior` = %d, `vw` = %d, `health` = %f, `armour` = %f WHERE `id` = %d",
+		"UPDATE vrp_characters SET skin = %d, pos_x = %f, pos_y = %f, pos_z = %f, pos_a = %f, interior = %d, vw = %d, health = %f, armour = %f WHERE id = %d",
 		CharacterData[playerid][charSkin], x, y, z, a,
 		CharacterData[playerid][charInterior], CharacterData[playerid][charVW],
 		hp, ap, CharacterData[playerid][charID]
 	);
-	mysql_tquery(VRP_GetDatabase(), query);
-
-	CallLocalFunction("VRP_OnCharacterSaved", "dd", playerid, CharacterData[playerid][charID]);
+	CharacterData[playerid][charPending] = true;
+	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnCharacterSaved", "ddd",
+		playerid, CharacterData[playerid][charSessionToken], CharacterData[playerid][charID]);
+	CallLocalFunction("VRP_OnCharSaveQueue", "dd", playerid, CharacterData[playerid][charID]);
 	return 1;
 }
 
-// Timer global de Auto-Save (YSI y_timers)
+forward VRP_Internal_OnCharacterSaved(playerid, sessionToken, characterId);
+public VRP_Internal_OnCharacterSaved(playerid, sessionToken, characterId)
+{
+	new bool:success = (mysql_errno(VRP_GetDatabase()) == 0);
+	if (VRP_IsPlayerSessionValid(playerid, sessionToken)
+		&& VRP_IsCharacterLoaded(playerid) && VRP_GetCharacterID(playerid) == characterId)
+	{
+		CharacterData[playerid][charPending] = false;
+		if (success) CallLocalFunction("VRP_OnCharacterSaved", "dd", playerid, characterId);
+		CallLocalFunction("VRP_OnCharacterSaveResult", "ddd", playerid, characterId, success);
+	}
+	return success;
+}
+
 ptask VRP_AutoSaveTask[VRP_AUTOSAVE_INTERVAL](playerid)
 {
 	if (VRP_IsCharacterLoaded(playerid))
@@ -205,9 +251,13 @@ hook OnPlayerDisconnect(playerid, reason)
 {
 	if (VRP_IsCharacterLoaded(playerid))
 	{
+		// Enfileira um snapshot final mesmo se o autosave anterior ainda estiver pendente.
+		// As consultas seguem na fila da conexão MySQL; o último estado prevalece.
+		CharacterData[playerid][charPending] = false;
 		VRP_SaveCharacter(playerid);
 		Iter_Remove(VRP_ActiveChars, playerid);
-		CharacterData[playerid][charLoaded] = false;
 	}
+	static const empty_char[E_VRP_CHARACTER_DATA];
+	CharacterData[playerid] = empty_char;
 	return 1;
 }
