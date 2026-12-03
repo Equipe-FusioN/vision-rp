@@ -54,7 +54,7 @@ stock bool:VRP_SetPlayerCuffed(playerid, bool:cuffed, officerid = INVALID_PLAYER
 // Arrastar / Escoltar jogador algemado
 stock bool:VRP_SetPlayerEscort(playerid, officerid)
 {
-	if (!VRP_IsCharacterLoaded(playerid) || !PlayerCuffed[playerid]
+	if (playerid == officerid || !VRP_IsCharacterLoaded(playerid) || !PlayerCuffed[playerid]
 		|| !VRP_IsCharacterLoaded(officerid)) return false;
 	PlayerEscortedBy[playerid] = officerid;
 	PlayerEscortedBySession[playerid] = VRP_GetPlayerSessionToken(officerid);
@@ -70,6 +70,7 @@ ptask VRP_PoliceEscortTask[500](playerid)
 		|| !PlayerCuffed[playerid] || IsPlayerInAnyVehicle(playerid))
 	{
 		PlayerEscortedBy[playerid] = INVALID_PLAYER_ID;
+		PlayerEscortedBySession[playerid] = 0;
 		return;
 	}
 
@@ -117,7 +118,7 @@ stock bool:VRP_JailPlayer(playerid, seconds, officerid = INVALID_PLAYER_ID, cons
 
 stock VRP_ReducePlayerJailTime(playerid, reduceSeconds)
 {
-	if (!VRP_IsPlayerPoliceJailLoaded(playerid) || PlayerPrisonTimeSec[playerid] <= 0) return 0;
+	if (!VRP_IsPlayerPoliceJailLoaded(playerid) || PlayerPrisonTimeSec[playerid] <= 0 || reduceSeconds <= 0) return 0;
 	PlayerPrisonTimeSec[playerid] -= reduceSeconds;
 	if (PlayerPrisonTimeSec[playerid] < 0) PlayerPrisonTimeSec[playerid] = 0;
 	return PlayerPrisonTimeSec[playerid];
@@ -146,6 +147,8 @@ ptask VRP_PoliceJailTick[1000](playerid)
 // Ficha Criminal / MDT
 stock VRP_AddCriminalRecord(targetCharId, officerCharId, const offense[], fineAmount = 0, jailSeconds = 0)
 {
+	if (targetCharId <= 0 || officerCharId < 0 || !strlen(offense) || fineAmount < 0 || jailSeconds < 0) return 0;
+
 	new query[384];
 	mysql_format(VRP_GetDatabase(), query, sizeof(query),
 		"INSERT INTO `vrp_criminal_records` (`character_id`, `officer_char_id`, `offense`, `fine_amount`, `jail_seconds`) VALUES (%d, %d, '%e', %d, %d)",
