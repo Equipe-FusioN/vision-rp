@@ -28,7 +28,9 @@ stock bool:VRP_IsMetadataLoaded(playerid)
 
 stock bool:VRP_SetMetadata(playerid, const key[], const value[])
 {
-	if (!VRP_IsMetadataLoaded(playerid)) return false;
+	if (!VRP_IsMetadataLoaded(playerid) || !strlen(key)
+		|| strlen(key) >= VRP_MAX_META_KEY_LEN
+		|| strlen(value) >= VRP_MAX_META_VAL_LEN) return false;
 
 	new freeSlot = -1;
 	for (new i = 0; i < VRP_MAX_METADATA_KEYS; i++)
