@@ -123,6 +123,7 @@ O framework fornece operações headless para o gamemode integrar ao fluxo que d
 - `VRP_RegisterAccount(playerid, username, password, email)` registra a conta e dispara `VRP_OnAccountRegistered` e `VRP_OnAccountLogged` em caso de sucesso.
 - `VRP_LoginAccount(playerid, username, password)` autentica a conta sem expor o hash bcrypt ao gamemode.
 - Após autenticar, o gamemode pode chamar `VRP_LoadCharacter(playerid)`. Se ainda não houver personagem, o framework dispara `VRP_OnCharacterNotFound`; o gamemode decide se e como solicitar a criação.
+- `VRP_OnCharacterLoaded` indica que os dados-base do personagem foram carregados. Os módulos que dependem de consultas próprias continuam carregando de forma assíncrona. Para operações financeiras, aguarde `VRP_OnEconomyLoaded(playerid, characterId)` ou consulte `VRP_IsEconomyLoaded(playerid)`; getters e operações de saldo não ficam disponíveis antes desse callback.
 - `VRP_CreateCharacter(playerid, skin, x, y, z, angle)` cria o personagem com o nome da conta. O framework não fornece diálogos, telas, comandos de entrada ou fluxo de spawn.
 
 A API antiga de seleção/listagem de múltiplos personagens foi removida. O ID do personagem continua disponível por `VRP_GetCharacterID` para uso interno e para as relações dos módulos.
