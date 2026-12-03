@@ -35,6 +35,8 @@ enum E_VRP_TRUNK_SLOT
 static VehicleData[VRP_MAX_OWNED_VEHICLES][E_VRP_VEHICLE_DATA];
 static bool:VehicleSlotPending[VRP_MAX_OWNED_VEHICLES];
 static bool:VehicleTrunkMutationPending[VRP_MAX_OWNED_VEHICLES];
+static bool:VehicleSavePending[VRP_MAX_OWNED_VEHICLES];
+static bool:VehicleDespawnPending[VRP_MAX_OWNED_VEHICLES];
 static VehicleTrunk[VRP_MAX_OWNED_VEHICLES][VRP_VEHICLE_TRUNK_SLOTS][E_VRP_TRUNK_SLOT];
 new Iterator:VRP_SpawnedVehicles<VRP_MAX_OWNED_VEHICLES>;
 
@@ -43,6 +45,7 @@ forward VRP_OnVehiclePurchased(playerid, vehDbId, const plate[]);
 forward VRP_OnVehiclePurchaseFailed(playerid);
 forward VRP_OnVehicleSpawned(vrpVehId, gameVehId);
 forward VRP_OnVehicleDespawned(vrpVehId);
+forward VRP_OnVehicleSaveResult(vrpVehId, bool:success);
 forward VRP_OnVehicleLockChanged(vrpVehId, bool:locked);
 forward VRP_OnVehicleFuelUpdated(vrpVehId, gameVehId, Float:fuel);
 forward VRP_OnVehicleTrunkLoaded(vrpVehId, gameVehId);
@@ -156,7 +159,7 @@ stock bool:VRP_TakeItemFromTrunk(vrpVehId, slot, amount = 1)
 			VehicleTrunk[vrpVehId][slot][tSlotAmount], VehicleData[vrpVehId][vehDbID], slot);
 	VehicleTrunkMutationPending[vrpVehId] = true;
 	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnTrunkMutationSaved", "dddss",
-		VehicleData[vrpVehId][vehDbID], slot, oldAmount, amount, itemName, metadata);
+		VehicleData[vrpVehId][vehDbID], slot, oldAmount, itemName, metadata);
 	return true;
 }
 
@@ -339,7 +342,7 @@ public VRP_Internal_OnTrunkLoaded(slot, loadToken, vehDbId)
 // Salvar estado completo do veículo (Saúde, Combustível, Cores, Paintjob e Tuning)
 stock bool:VRP_SaveOwnedVehicle(vrpVehId)
 {
-	if (!Iter_Contains(VRP_SpawnedVehicles, vrpVehId)) return false;
+	if (!Iter_Contains(VRP_SpawnedVehicles, vrpVehId) || VehicleSavePending[vrpVehId]) return false;
 
 	new gameVeh = VehicleData[vrpVehId][vehGameID];
 	GetVehicleHealth(gameVeh, VehicleData[vrpVehId][vehHealth]);
@@ -357,22 +360,48 @@ stock bool:VRP_SaveOwnedVehicle(vrpVehId)
 		VehicleData[vrpVehId][vehColor1], VehicleData[vrpVehId][vehColor2], VehicleData[vrpVehId][vehPaintjob],
 		VehicleData[vrpVehId][vehHealth], VehicleData[vrpVehId][vehFuel], modsStr, VehicleData[vrpVehId][vehDbID]
 	);
-	mysql_tquery(VRP_GetDatabase(), query);
+	VehicleSavePending[vrpVehId] = true;
+	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnOwnedVehicleSaved", "dd",
+		vrpVehId, VehicleData[vrpVehId][vehDbID]);
 	return true;
 }
 
-// Guardar veículo na garagem (salva tudo e destrói)
+forward VRP_Internal_OnOwnedVehicleSaved(vrpVehId, vehicleDbId);
+public VRP_Internal_OnOwnedVehicleSaved(vrpVehId, vehicleDbId)
+{
+	if (vrpVehId < 0 || vrpVehId >= VRP_MAX_OWNED_VEHICLES
+		|| !Iter_Contains(VRP_SpawnedVehicles, vrpVehId)
+		|| VehicleData[vrpVehId][vehDbID] != vehicleDbId) return 0;
+
+	new bool:success = (cache_errno() == 0);
+	VehicleSavePending[vrpVehId] = false;
+	CallLocalFunction("VRP_OnVehicleSaveResult", "dd", vrpVehId, success);
+	if (VehicleDespawnPending[vrpVehId])
+	{
+		VehicleDespawnPending[vrpVehId] = false;
+		if (success)
+		{
+			DestroyVehicle(VehicleData[vrpVehId][vehGameID]);
+			VehicleData[vrpVehId][vehSpawned] = false;
+			Iter_Remove(VRP_SpawnedVehicles, vrpVehId);
+			CallLocalFunction("VRP_OnVehicleDespawned", "d", vrpVehId);
+		}
+	}
+	return success;
+}
+
+// O veículo só é removido do mundo depois que o estado persistido for confirmado.
 stock bool:VRP_DespawnOwnedVehicle(vrpVehId)
 {
-	if (!Iter_Contains(VRP_SpawnedVehicles, vrpVehId)) return false;
+	if (!Iter_Contains(VRP_SpawnedVehicles, vrpVehId)
+		|| VehicleSavePending[vrpVehId] || VehicleDespawnPending[vrpVehId]) return false;
 
-	VRP_SaveOwnedVehicle(vrpVehId);
-
-	DestroyVehicle(VehicleData[vrpVehId][vehGameID]);
-	VehicleData[vrpVehId][vehSpawned] = false;
-	Iter_Remove(VRP_SpawnedVehicles, vrpVehId);
-
-	CallLocalFunction("VRP_OnVehicleDespawned", "d", vrpVehId);
+	VehicleDespawnPending[vrpVehId] = true;
+	if (!VRP_SaveOwnedVehicle(vrpVehId))
+	{
+		VehicleDespawnPending[vrpVehId] = false;
+		return false;
+	}
 	return true;
 }
 
@@ -436,7 +465,7 @@ stock bool:VRP_PutItemInTrunk(vrpVehId, const itemName[], amount = 1, const meta
             VehicleData[vrpVehId][vehDbID], i, itemName, amount, metadata);
             VehicleTrunkMutationPending[vrpVehId] = true;
             mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnTrunkMutationSaved", "dddss",
-                VehicleData[vrpVehId][vehDbID], i, 0, 0, itemName, metadata);
+                VehicleData[vrpVehId][vehDbID], i, 0, itemName, metadata);
             return true;
         }
     }
