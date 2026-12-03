@@ -282,6 +282,9 @@ public VRP_Internal_OnVehFetch(slot, Float:x, Float:y, Float:z, Float:a)
 		}
 	}
 
+	VehicleTrunkMutationPending[slot] = false;
+	VehicleSavePending[slot] = false;
+	VehicleDespawnPending[slot] = false;
 	VehicleData[slot][vehGameID] = gameVehId;
 	VehicleData[slot][vehLocked] = true;
 	VehicleData[slot][vehSpawned] = true;
@@ -394,7 +397,8 @@ public VRP_Internal_OnOwnedVehicleSaved(vrpVehId, vehicleDbId)
 stock bool:VRP_DespawnOwnedVehicle(vrpVehId)
 {
 	if (!Iter_Contains(VRP_SpawnedVehicles, vrpVehId)
-		|| VehicleSavePending[vrpVehId] || VehicleDespawnPending[vrpVehId]) return false;
+		|| VehicleSavePending[vrpVehId] || VehicleTrunkMutationPending[vrpVehId]
+		|| VehicleDespawnPending[vrpVehId]) return false;
 
 	VehicleDespawnPending[vrpVehId] = true;
 	if (!VRP_SaveOwnedVehicle(vrpVehId))
