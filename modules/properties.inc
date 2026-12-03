@@ -271,40 +271,101 @@ stock VRP_GetPropertySafeCash(propId)
 
 stock bool:VRP_DepositPropertySafe(playerid, propId, amount)
 {
-	if (!VRP_IsEconomyLoaded(playerid) || !VRP_ArePropertiesLoaded()
-		|| !Iter_Contains(VRP_Properties, propId) || amount <= 0) return false;
-	if (PropertyData[propId][propOwnerCharID] != VRP_GetCharacterID(playerid)) return false;
-	if (!VRP_TakeCash(playerid, amount, "Property Safe Deposit")) return false;
-
-	PropertyData[propId][propSafeCash] += amount;
-	new query[192];
-	mysql_format(VRP_GetDatabase(), query, sizeof(query),
-		"UPDATE `vrp_properties` SET `safe_cash` = %d WHERE `id` = %d AND `owner_char_id` = %d",
-		PropertyData[propId][propSafeCash], PropertyData[propId][propDbID], VRP_GetCharacterID(playerid)
-	);
-	mysql_tquery(VRP_GetDatabase(), query);
-	CallLocalFunction("VRP_OnPropertySafeCashChanged", "ddddd", playerid, propId, amount, 1, 1);
-	return true;
+	return VRP_Internal_ChangePropertySafeCash(playerid, propId, amount, true);
 }
 
 stock bool:VRP_WithdrawPropertySafe(playerid, propId, amount)
 {
+	return VRP_Internal_ChangePropertySafeCash(playerid, propId, amount, false);
+}
+
+static stock bool:VRP_Internal_ChangePropertySafeCash(playerid, propId, amount, bool:deposit)
+{
 	if (!VRP_IsEconomyLoaded(playerid) || !VRP_ArePropertiesLoaded()
 		|| !Iter_Contains(VRP_Properties, propId) || amount <= 0) return false;
-	if (PropertyData[propId][propOwnerCharID] != VRP_GetCharacterID(playerid)
-		|| PropertyData[propId][propSafeCash] < amount) return false;
 
-	PropertyData[propId][propSafeCash] -= amount;
-	VRP_GiveCash(playerid, amount, "Property Safe Withdraw");
+	new characterId = VRP_GetCharacterID(playerid);
+	if (PropertyData[propId][propOwnerCharID] != characterId) return false;
+
+	new query[512];
+	if (deposit)
+	{
+		mysql_format(VRP_GetDatabase(), query, sizeof(query),
+			"UPDATE `vrp_properties` AS p "
+			"INNER JOIN `vrp_characters` AS c ON c.`id` = %d "
+			"SET p.`safe_cash` = p.`safe_cash` + %d, c.`cash` = c.`cash` - %d "
+			"WHERE p.`id` = %d AND p.`owner_char_id` = %d AND c.`cash` >= %d",
+			characterId, amount, amount, PropertyData[propId][propDbID], characterId, amount
+		);
+	}
+	else
+	{
+		mysql_format(VRP_GetDatabase(), query, sizeof(query),
+			"UPDATE `vrp_properties` AS p "
+			"INNER JOIN `vrp_characters` AS c ON c.`id` = %d "
+			"SET p.`safe_cash` = p.`safe_cash` - %d, c.`cash` = c.`cash` + %d "
+			"WHERE p.`id` = %d AND p.`owner_char_id` = %d AND p.`safe_cash` >= %d",
+			characterId, amount, amount, PropertyData[propId][propDbID], characterId, amount
+		);
+	}
+
+	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnPropertySafeCashUpdated", "ddddddd",
+		playerid, propId, VRP_GetPlayerSessionToken(playerid), characterId, amount, deposit, PropertyData[propId][propDbID]
+	);
+	return true;
+}
+
+forward VRP_Internal_OnPropertySafeCashUpdated(playerid, propId, sessionToken, characterId, amount, deposit, propertyDbId);
+public VRP_Internal_OnPropertySafeCashUpdated(playerid, propId, sessionToken, characterId, amount, deposit, propertyDbId)
+{
+	if (cache_affected_rows() <= 0)
+	{
+		if (VRP_IsPlayerSessionValid(playerid, sessionToken))
+			CallLocalFunction("VRP_OnPropertySafeCashChanged", "ddddd", playerid, propId, amount, deposit, 0);
+		return 0;
+	}
 
 	new query[192];
 	mysql_format(VRP_GetDatabase(), query, sizeof(query),
-		"UPDATE `vrp_properties` SET `safe_cash` = %d WHERE `id` = %d AND `owner_char_id` = %d",
-		PropertyData[propId][propSafeCash], PropertyData[propId][propDbID], VRP_GetCharacterID(playerid)
+		"SELECT p.`safe_cash`, c.`cash` FROM `vrp_properties` AS p "
+		"INNER JOIN `vrp_characters` AS c ON c.`id` = p.`owner_char_id` "
+		"WHERE p.`id` = %d AND p.`owner_char_id` = %d LIMIT 1",
+		propertyDbId, characterId
 	);
-	mysql_tquery(VRP_GetDatabase(), query);
-	CallLocalFunction("VRP_OnPropertySafeCashChanged", "ddddd", playerid, propId, amount, 0, 1);
-	return true;
+	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnPropertySafeCashFetched", "dddddddd",
+		playerid, propId, sessionToken, characterId, amount, deposit, propertyDbId, 1
+	);
+	return 1;
+}
+
+forward VRP_Internal_OnPropertySafeCashFetched(playerid, propId, sessionToken, characterId, amount, deposit, propertyDbId, success);
+public VRP_Internal_OnPropertySafeCashFetched(playerid, propId, sessionToken, characterId, amount, deposit, propertyDbId, success)
+{
+	if (cache_num_rows() == 0) return 0;
+
+	new safeCash, newCash;
+	cache_get_value_name_int(0, "safe_cash", safeCash);
+	cache_get_value_name_int(0, "cash", newCash);
+
+	if (propId >= 0 && propId < VRP_MAX_PROPERTIES
+		&& Iter_Contains(VRP_Properties, propId)
+		&& PropertyData[propId][propDbID] == propertyDbId)
+	{
+		PropertyData[propId][propSafeCash] = safeCash;
+	}
+
+	if (VRP_IsPlayerSessionValid(playerid, sessionToken)
+		&& VRP_IsCharacterLoaded(playerid)
+		&& VRP_GetCharacterID(playerid) == characterId
+		&& VRP_IsEconomyLoaded(playerid))
+	{
+		if (deposit)
+			VRP_ApplyCashBalanceUpdate(playerid, newCash, "Property Safe Deposit");
+		else
+			VRP_ApplyCashBalanceUpdate(playerid, newCash, "Property Safe Withdraw");
+		CallLocalFunction("VRP_OnPropertySafeCashChanged", "ddddd", playerid, propId, amount, deposit, success);
+	}
+	return 1;
 }
 
 // Baú de Itens da Propriedade
