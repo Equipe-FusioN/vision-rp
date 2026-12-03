@@ -22,6 +22,13 @@ enum E_VRP_ACCESSORY_SLOT
 };
 
 static PlayerAccessories[MAX_PLAYERS][VRP_MAX_ATTACHED_ACCESSORIES][E_VRP_ACCESSORY_SLOT];
+static bool:PlayerAccessoriesLoaded[MAX_PLAYERS];
+
+forward VRP_OnCharacterAccessoriesLoaded(playerid, characterId);
+stock bool:VRP_AreCharacterAccessoriesLoaded(playerid)
+{
+	return (VRP_IsCharacterLoaded(playerid) && PlayerAccessoriesLoaded[playerid]);
+}
 
 // Callbacks Headless
 forward VRP_OnSkinChanged(playerid, newSkin);
@@ -48,7 +55,7 @@ stock bool:VRP_SetCharacterSkin(playerid, skinId)
 // Equipar e salvar acessório (boné, óculos, mochila, máscara, etc.)
 stock bool:VRP_SetCharacterAccessory(playerid, slot, modelId, boneId, Float:fOffsetX = 0.0, Float:fOffsetY = 0.0, Float:fOffsetZ = 0.0, Float:fRotX = 0.0, Float:fRotY = 0.0, Float:fRotZ = 0.0, Float:fScaleX = 1.0, Float:fScaleY = 1.0, Float:fScaleZ = 1.0)
 {
-	if (!VRP_IsCharacterLoaded(playerid)) return false;
+	if (!VRP_AreCharacterAccessoriesLoaded(playerid)) return false;
 	if (slot < 0 || slot >= VRP_MAX_ATTACHED_ACCESSORIES) return false;
 
 	PlayerAccessories[playerid][slot][accSlotUsed] = true;
@@ -81,7 +88,7 @@ stock bool:VRP_SetCharacterAccessory(playerid, slot, modelId, boneId, Float:fOff
 // Remover acessório
 stock bool:VRP_RemoveCharacterAccessory(playerid, slot)
 {
-	if (!VRP_IsCharacterLoaded(playerid)) return false;
+	if (!VRP_AreCharacterAccessoriesLoaded(playerid)) return false;
 	if (slot < 0 || slot >= VRP_MAX_ATTACHED_ACCESSORIES || !PlayerAccessories[playerid][slot][accSlotUsed]) return false;
 
 	PlayerAccessories[playerid][slot][accSlotUsed] = false;
@@ -101,6 +108,7 @@ stock bool:VRP_RemoveCharacterAccessory(playerid, slot)
 // Reaplicar acessórios (útil após OnPlayerSpawn)
 stock VRP_ReapplyCharacterAccessories(playerid)
 {
+	if (!VRP_AreCharacterAccessoriesLoaded(playerid)) return 0;
 	for (new s = 0; s < VRP_MAX_ATTACHED_ACCESSORIES; s++)
 	{
 		if (PlayerAccessories[playerid][s][accSlotUsed])
@@ -140,6 +148,10 @@ public VRP_Internal_OnAccLoaded(playerid, sessionToken, characterId)
 		|| !VRP_IsCharacterLoaded(playerid)
 		|| VRP_GetCharacterID(playerid) != characterId) return 0;
 
+	for (new s = 0; s < VRP_MAX_ATTACHED_ACCESSORIES; s++)
+	{
+		PlayerAccessories[playerid][s][accSlotUsed] = false;
+	}
 	new rows = cache_num_rows();
 	for (new i = 0; i < rows; i++)
 	{
@@ -161,7 +173,9 @@ public VRP_Internal_OnAccLoaded(playerid, sessionToken, characterId)
 			cache_get_value_name_float(i, "scale_z", PlayerAccessories[playerid][s][accScaleZ]);
 		}
 	}
+	PlayerAccessoriesLoaded[playerid] = true;
 	VRP_ReapplyCharacterAccessories(playerid);
+	CallLocalFunction("VRP_OnCharacterAccessoriesLoaded", "dd", playerid, characterId);
 	return 1;
 }
 
@@ -180,5 +194,6 @@ hook OnPlayerConnect(playerid)
 	{
 		PlayerAccessories[playerid][s][accSlotUsed] = false;
 	}
+	PlayerAccessoriesLoaded[playerid] = false;
 	return 1;
 }
