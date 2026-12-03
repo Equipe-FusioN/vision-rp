@@ -77,7 +77,8 @@ stock bool:VRP_ApplyCashBalanceUpdate(playerid, newCash, const reason[])
 // Dinheiro em Mãos (Carteira)
 stock bool:VRP_GiveCash(playerid, amount, const reason[] = "System")
 {
-	if (!VRP_IsEconomyLoaded(playerid) || amount <= 0) return false;
+	if (!VRP_IsEconomyLoaded(playerid) || amount <= 0
+		|| amount > (2147483647 - EconomyData[playerid][ecoCash])) return false;
 
 	new old = EconomyData[playerid][ecoCash];
 	EconomyData[playerid][ecoCash] += amount;
@@ -208,7 +209,8 @@ stock bool:VRP_TransferBank(fromPlayer, toPlayer, amount, const reason[] = "Tran
 	new fromCharacterId = VRP_GetCharacterID(fromPlayer);
 	new toCharacterId = VRP_GetCharacterID(toPlayer);
 	if (fromCharacterId <= 0 || toCharacterId <= 0 || fromCharacterId == toCharacterId) return false;
-	if (EconomyData[fromPlayer][ecoBank] < amount) return false;
+	if (EconomyData[fromPlayer][ecoBank] < amount
+		|| amount > (2147483647 - EconomyData[toPlayer][ecoBank])) return false;
 
 	new oldFromBank = EconomyData[fromPlayer][ecoBank];
 	new oldToBank = EconomyData[toPlayer][ecoBank];
@@ -315,7 +317,8 @@ stock VRP_GetDirtyMoney(playerid)
 
 stock bool:VRP_GiveDirtyMoney(playerid, amount, const reason[] = "Illegal Activity")
 {
-	if (!VRP_IsEconomyLoaded(playerid) || amount <= 0) return false;
+	if (!VRP_IsEconomyLoaded(playerid) || amount <= 0
+		|| amount > (2147483647 - EconomyData[playerid][ecoDirtyMoney])) return false;
 
 	new old = EconomyData[playerid][ecoDirtyMoney];
 	EconomyData[playerid][ecoDirtyMoney] += amount;
@@ -360,6 +363,8 @@ stock bool:VRP_LaunderMoney(playerid, dirtyAmount, Float:feePercent = 20.0, bool
 	new oldBank = EconomyData[playerid][ecoBank];
 	new feeAmount = floatround(float(dirtyAmount) * (feePercent / 100.0));
 	new cleanReceived = dirtyAmount - feeAmount;
+	if (toBank && cleanReceived > (2147483647 - EconomyData[playerid][ecoBank])) return false;
+	if (!toBank && cleanReceived > (2147483647 - EconomyData[playerid][ecoCash])) return false;
 
 	// Altera a carteira e o saldo sujo em uma única operação condicional.
 	EconomyData[playerid][ecoDirtyMoney] -= dirtyAmount;
