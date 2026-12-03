@@ -221,7 +221,7 @@ stock VRP_SaveCharacter(playerid)
 forward VRP_Internal_OnCharacterSaved(playerid, sessionToken, characterId);
 public VRP_Internal_OnCharacterSaved(playerid, sessionToken, characterId)
 {
-	new bool:success = (cache_errno() == 0);
+	new bool:success = (mysql_errno(VRP_GetDatabase()) == 0);
 	if (VRP_IsPlayerSessionValid(playerid, sessionToken)
 		&& VRP_IsCharacterLoaded(playerid) && VRP_GetCharacterID(playerid) == characterId)
 	{
