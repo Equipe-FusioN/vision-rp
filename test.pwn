@@ -75,6 +75,7 @@ stock VRP_RunCompileCoverage()
 	intVal = VRP_GetMetadataInt(playerid, "test_int", 0);
 
 	// 5. core/economy.inc
+	boolVal = VRP_IsEconomyLoaded(playerid);
 	intVal = VRP_GetCash(playerid);
 	intVal = VRP_GetBank(playerid);
 	VRP_GiveCash(playerid, 100, "Test");
@@ -93,6 +94,7 @@ stock VRP_RunCompileCoverage()
 	VRP_PayInvoice(playerid, 1);
 
 	// 6. core/status.inc & core/interact.inc
+	boolVal = VRP_IsStatusLoaded(playerid);
 	fVal = VRP_GetHunger(playerid);
 	fVal = VRP_GetThirst(playerid);
 	fVal = VRP_GetStress(playerid);
@@ -105,6 +107,7 @@ stock VRP_RunCompileCoverage()
 	VRP_DestroyInteractPoint(ptId);
 
 	// 7. modules/inventory.inc & modules/drops.inc
+	boolVal = VRP_IsInventoryLoaded(playerid);
 	intVal = VRP_RegisterItem("burger", 0.3, true);
 	intVal = VRP_GetItemIdByName("burger");
 	fVal = VRP_GetPlayerInventoryWeight(playerid);
@@ -154,6 +157,8 @@ stock VRP_RunCompileCoverage()
 	VRP_TakeItemFromPropertyStorage(playerid, propId, 0, 1);
 
 	// 10. modules/factions.inc, modules/jobs.inc, modules/police.inc & modules/medical.inc
+	boolVal = VRP_IsPlayerFactionLoaded(playerid);
+	boolVal = VRP_IsPlayerJobsLoaded(playerid);
 	new facId = VRP_RegisterFaction("Police", "police");
 	VRP_SetFactionRankSalary(facId, 0, 1500);
 	VRP_SetPlayerFaction(playerid, facId, 0);
@@ -201,6 +206,7 @@ stock VRP_RunCompileCoverage()
 	boolVal = VRP_CanPlayerCraft(playerid, recId);
 	VRP_StartCrafting(playerid, recId);
 
+	boolVal = VRP_AreCharacterAccessoriesLoaded(playerid);
 	VRP_SetCharacterSkin(playerid, 294);
 	VRP_SetCharacterAccessory(playerid, 0, 18926, 2);
 	VRP_ReapplyCharacterAccessories(playerid);
@@ -228,6 +234,51 @@ stock VRP_RunCompileCoverage()
 
 // Valida��o de assinaturas das Callbacks Headless
 public VRP_OnCharacterLoaded(playerid, characterId)
+{
+	return 1;
+}
+
+public VRP_OnEconomyLoaded(playerid, characterId)
+{
+	return 1;
+}
+
+public VRP_OnInventoryLoaded(playerid, characterId)
+{
+	return 1;
+}
+
+public VRP_OnMetadataLoaded(playerid, characterId)
+{
+	return 1;
+}
+
+public VRP_OnStatusLoaded(playerid, characterId)
+{
+	return 1;
+}
+
+public VRP_OnPlayerFactionLoaded(playerid, characterId)
+{
+	return 1;
+}
+
+public VRP_OnPlayerJobsLoaded(playerid, characterId)
+{
+	return 1;
+}
+
+public VRP_OnCharacterAccessoriesLoaded(playerid, characterId)
+{
+	return 1;
+}
+
+public VRP_OnBankTransferResult(fromPlayer, toPlayer, amount, bool:success)
+{
+	return 1;
+}
+
+public VRP_OnPropertySafeCashChanged(playerid, propId, amount, bool:deposit, bool:success)
 {
 	return 1;
 }
