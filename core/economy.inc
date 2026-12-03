@@ -21,6 +21,7 @@ forward VRP_OnBankChanged(playerid, newBank, oldBank, const reason[]);
 forward VRP_OnBankStatementFetched(playerid, count);
 forward VRP_OnInvoiceCreated(targetCharId, invoiceId, amount, const title[]);
 forward VRP_OnInvoicePaid(playerid, invoiceId, amount);
+forward VRP_OnBankTransferResult(fromPlayer, toPlayer, amount, bool:success);
 forward VRP_OnDirtyMoneyChanged(playerid, newDirty, oldDirty, const reason[]);
 forward VRP_OnEconomyLoaded(playerid, characterId);
 forward VRP_OnMoneyLaundered(playerid, dirtyAmount, cleanReceived, feeAmount);
@@ -151,7 +152,12 @@ stock bool:VRP_TransferBank(fromPlayer, toPlayer, amount, const reason[] = "Tran
 forward VRP_Internal_OnBankTransferUpdated(fromPlayer, toPlayer, fromCharacterId, toCharacterId, fromToken, toToken, amount, const reason[]);
 public VRP_Internal_OnBankTransferUpdated(fromPlayer, toPlayer, fromCharacterId, toCharacterId, fromToken, toToken, amount, const reason[])
 {
-	if (cache_affected_rows() <= 0) return 0;
+	if (cache_affected_rows() <= 0)
+	{
+		if (VRP_IsPlayerSessionValid(fromPlayer, fromToken))
+			CallLocalFunction("VRP_OnBankTransferResult", "dddd", fromPlayer, toPlayer, amount, 0);
+		return 0;
+	}
 
 	new query[192];
 	mysql_format(VRP_GetDatabase(), query, sizeof(query),
@@ -168,7 +174,12 @@ public VRP_Internal_OnBankTransferUpdated(fromPlayer, toPlayer, fromCharacterId,
 forward VRP_Internal_OnBankTransferFetched(fromPlayer, toPlayer, fromCharacterId, toCharacterId, fromToken, toToken, amount, const reason[]);
 public VRP_Internal_OnBankTransferFetched(fromPlayer, toPlayer, fromCharacterId, toCharacterId, fromToken, toToken, amount, const reason[])
 {
-	if (cache_num_rows() != 2) return 0;
+	if (cache_num_rows() != 2)
+	{
+		if (VRP_IsPlayerSessionValid(fromPlayer, fromToken))
+			CallLocalFunction("VRP_OnBankTransferResult", "dddd", fromPlayer, toPlayer, amount, 0);
+		return 0;
+	}
 
 	new fromBank, toBank, rowCharacterId;
 	for (new row = 0; row < 2; row++)
@@ -199,6 +210,8 @@ public VRP_Internal_OnBankTransferFetched(fromPlayer, toPlayer, fromCharacterId,
 	{
 		VRP_ApplyBankBalanceUpdate(toPlayer, toBank, reason);
 	}
+	if (VRP_IsPlayerSessionValid(fromPlayer, fromToken))
+		CallLocalFunction("VRP_OnBankTransferResult", "dddd", fromPlayer, toPlayer, amount, 1);
 	return 1;
 }
 
