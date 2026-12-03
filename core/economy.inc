@@ -21,6 +21,7 @@ forward VRP_OnBankChanged(playerid, newBank, oldBank, const reason[]);
 forward VRP_OnBankStatementFetched(playerid, count);
 forward VRP_OnInvoiceCreated(targetCharId, invoiceId, amount, const title[]);
 forward VRP_OnInvoicePaid(playerid, invoiceId, amount);
+forward VRP_OnInvoicePaymentResult(playerid, invoiceId, bool:success);
 forward VRP_OnBankTransferResult(fromPlayer, toPlayer, amount, bool:success);
 forward VRP_OnDirtyMoneyChanged(playerid, newDirty, oldDirty, const reason[]);
 forward VRP_OnEconomyLoaded(playerid, characterId);
@@ -511,7 +512,12 @@ public VRP_Internal_OnInvoicePaymentUpdated(playerid, invoiceId, sessionToken, c
 forward VRP_Internal_OnInvoicePaymentFetched(playerid, invoiceId, sessionToken, characterId);
 public VRP_Internal_OnInvoicePaymentFetched(playerid, invoiceId, sessionToken, characterId)
 {
-	if (cache_num_rows() == 0) return 0;
+	if (cache_num_rows() == 0)
+	{
+		if (VRP_IsPlayerSessionValid(playerid, sessionToken))
+			CallLocalFunction("VRP_OnInvoicePaymentResult", "ddd", playerid, invoiceId, 0);
+		return 0;
+	}
 
 	new amount, newBank;
 	cache_get_value_name_int(0, "amount", amount);
@@ -528,6 +534,7 @@ public VRP_Internal_OnInvoicePaymentFetched(playerid, invoiceId, sessionToken, c
 	EconomyData[playerid][ecoBank] = newBank;
 	CallLocalFunction("VRP_OnBankChanged", "ddds", playerid, newBank, oldBank, "Invoice Payment");
 	CallLocalFunction("VRP_OnInvoicePaid", "ddd", playerid, invoiceId, amount);
+	CallLocalFunction("VRP_OnInvoicePaymentResult", "ddd", playerid, invoiceId, 1);
 	return 1;
 }
 
