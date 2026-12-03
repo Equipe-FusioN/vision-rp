@@ -23,6 +23,7 @@ static RegisteredGarages[VRP_MAX_GARAGES][E_VRP_GARAGE_DEF];
 // Callbacks Headless
 forward VRP_OnGarageVehiclesFetched(playerid, garageId, count);
 forward VRP_OnVehicleImpounded(vehDbId, officerCharId, fineAmount, const reason[]);
+forward VRP_OnVehicleImpoundResult(vehDbId, bool:success);
 forward VRP_OnVehReleasedFromImpound(playerid, vehDbId, finePaid);
 forward VRP_OnVehicleReleaseResult(playerid, vehDbId, bool:success);
 
@@ -131,15 +132,25 @@ stock bool:VRP_GetFetchedGarageVehicle(rowIndex, &vehDbId, &model = 0, plate[] =
 // Apreender veículo e mandar para o Pátio (Impound)
 stock VRP_ImpoundVehicle(vehDbId, officerCharId, fineAmount, const reason[] = "Traffic Violation")
 {
+	if (vehDbId <= 0 || officerCharId < 0 || fineAmount < 0 || !strlen(reason) || strlen(reason) >= 64) return 0;
 	new query[256];
 	mysql_format(VRP_GetDatabase(), query, sizeof(query),
-		"UPDATE `vrp_vehicles` SET `is_impounded` = 1, `impound_fine` = %d WHERE `id` = %d",
+		"UPDATE `vrp_vehicles` SET `is_impounded` = 1, `impound_fine` = %d WHERE `id` = %d AND `is_impounded` = 0",
 		fineAmount, vehDbId
 	);
-	mysql_tquery(VRP_GetDatabase(), query);
-
-	CallLocalFunction("VRP_OnVehicleImpounded", "ddds", vehDbId, officerCharId, fineAmount, reason);
+	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnVehicleImpoundUpdated", "ddds",
+		vehDbId, officerCharId, fineAmount, reason);
 	return 1;
+}
+
+forward VRP_Internal_OnVehicleImpoundUpdated(vehDbId, officerCharId, fineAmount, const reason[]);
+public VRP_Internal_OnVehicleImpoundUpdated(vehDbId, officerCharId, fineAmount, const reason[])
+{
+	new bool:success = (cache_affected_rows() > 0);
+	if (success)
+		CallLocalFunction("VRP_OnVehicleImpounded", "ddds", vehDbId, officerCharId, fineAmount, reason);
+	CallLocalFunction("VRP_OnVehicleImpoundResult", "dd", vehDbId, success);
+	return success;
 }
 
 // Liberar veículo do Pátio pagando a multa
