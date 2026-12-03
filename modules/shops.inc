@@ -156,11 +156,9 @@ public VRP_Internal_OnShopPurchaseDebited(playerid, sessionToken, characterId, s
 {
 	if (cache_affected_rows() <= 0)
 	{
+		if (ShopPendingSessionToken[playerid] == sessionToken) ShopPurchasePending[playerid] = false;
 		if (VRP_IsPlayerSessionValid(playerid, sessionToken))
-		{
-			ShopPurchasePending[playerid] = false;
 			CallLocalFunction("VRP_OnShopItemPurchaseResult", "ddsddd", playerid, shopId, itemName, amount, totalPrice, 0);
-		}
 		return 0;
 	}
 
