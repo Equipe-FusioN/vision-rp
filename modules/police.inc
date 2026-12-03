@@ -7,7 +7,15 @@
 
 static bool:PlayerCuffed[MAX_PLAYERS];
 static PlayerEscortedBy[MAX_PLAYERS] = {INVALID_PLAYER_ID, ...};
+static PlayerEscortedBySession[MAX_PLAYERS];
 static PlayerPrisonTimeSec[MAX_PLAYERS];
+static bool:PlayerPrisonDataLoaded[MAX_PLAYERS];
+
+forward VRP_OnPlayerPoliceJailLoaded(playerid, characterId);
+stock bool:VRP_IsPlayerPoliceJailLoaded(playerid)
+{
+	return (VRP_IsCharacterLoaded(playerid) && PlayerPrisonDataLoaded[playerid]);
+}
 
 // Callbacks Headless
 forward VRP_OnPlayerCuffChanged(playerid, officerid, bool:cuffed);
@@ -16,7 +24,10 @@ forward VRP_OnPlayerReleasedFromJail(playerid);
 forward VRP_OnCriminalRecordAdded(targetCharId, officerCharId, const offense[], fineAmount, jailSeconds);
 
 // Algemas
-stock bool:VRP_IsPlayerCuffed(playerid) return PlayerCuffed[playerid];
+stock bool:VRP_IsPlayerCuffed(playerid)
+{
+	return (VRP_IsCharacterLoaded(playerid) && PlayerCuffed[playerid]);
+}
 
 stock bool:VRP_SetPlayerCuffed(playerid, bool:cuffed, officerid = INVALID_PLAYER_ID)
 {
@@ -33,6 +44,7 @@ stock bool:VRP_SetPlayerCuffed(playerid, bool:cuffed, officerid = INVALID_PLAYER
 		SetPlayerSpecialAction(playerid, SPECIAL_ACTION_NONE);
 		TogglePlayerControllable(playerid, true);
 		PlayerEscortedBy[playerid] = INVALID_PLAYER_ID;
+		PlayerEscortedBySession[playerid] = 0;
 	}
 
 	CallLocalFunction("VRP_OnPlayerCuffChanged", "ddb", playerid, officerid, cuffed);
@@ -42,8 +54,10 @@ stock bool:VRP_SetPlayerCuffed(playerid, bool:cuffed, officerid = INVALID_PLAYER
 // Arrastar / Escoltar jogador algemado
 stock bool:VRP_SetPlayerEscort(playerid, officerid)
 {
-	if (!VRP_IsCharacterLoaded(playerid) || !PlayerCuffed[playerid]) return false;
+	if (!VRP_IsCharacterLoaded(playerid) || !PlayerCuffed[playerid]
+		|| !VRP_IsCharacterLoaded(officerid)) return false;
 	PlayerEscortedBy[playerid] = officerid;
+	PlayerEscortedBySession[playerid] = VRP_GetPlayerSessionToken(officerid);
 	return true;
 }
 
@@ -51,8 +65,9 @@ ptask VRP_PoliceEscortTask[500](playerid)
 {
 	new officer = PlayerEscortedBy[playerid];
 	if (officer == INVALID_PLAYER_ID) return;
-
-	if (!IsPlayerConnected(officer) || !PlayerCuffed[playerid] || IsPlayerInAnyVehicle(playerid))
+	if (!VRP_IsCharacterLoaded(playerid)
+		|| !VRP_IsPlayerSessionValid(officer, PlayerEscortedBySession[playerid])
+		|| !PlayerCuffed[playerid] || IsPlayerInAnyVehicle(playerid))
 	{
 		PlayerEscortedBy[playerid] = INVALID_PLAYER_ID;
 		return;
@@ -72,11 +87,15 @@ ptask VRP_PoliceEscortTask[500](playerid)
 }
 
 // Prisão Policial (Penitenciária)
-stock VRP_GetPlayerJailTime(playerid) return PlayerPrisonTimeSec[playerid];
+stock VRP_GetPlayerJailTime(playerid)
+{
+	if (!VRP_IsPlayerPoliceJailLoaded(playerid)) return 0;
+	return PlayerPrisonTimeSec[playerid];
+}
 
 stock bool:VRP_JailPlayer(playerid, seconds, officerid = INVALID_PLAYER_ID, const reason[] = "Crime")
 {
-	if (!VRP_IsCharacterLoaded(playerid) || seconds <= 0) return false;
+	if (!VRP_IsPlayerPoliceJailLoaded(playerid) || seconds <= 0) return false;
 
 	if (PlayerCuffed[playerid])
 	{
@@ -98,7 +117,7 @@ stock bool:VRP_JailPlayer(playerid, seconds, officerid = INVALID_PLAYER_ID, cons
 
 stock VRP_ReducePlayerJailTime(playerid, reduceSeconds)
 {
-	if (PlayerPrisonTimeSec[playerid] <= 0) return 0;
+	if (!VRP_IsPlayerPoliceJailLoaded(playerid) || PlayerPrisonTimeSec[playerid] <= 0) return 0;
 	PlayerPrisonTimeSec[playerid] -= reduceSeconds;
 	if (PlayerPrisonTimeSec[playerid] < 0) PlayerPrisonTimeSec[playerid] = 0;
 	return PlayerPrisonTimeSec[playerid];
@@ -106,7 +125,7 @@ stock VRP_ReducePlayerJailTime(playerid, reduceSeconds)
 
 ptask VRP_PoliceJailTick[1000](playerid)
 {
-	if (!VRP_IsCharacterLoaded(playerid) || PlayerPrisonTimeSec[playerid] <= 0) return;
+	if (!VRP_IsPlayerPoliceJailLoaded(playerid) || PlayerPrisonTimeSec[playerid] <= 0) return;
 
 	PlayerPrisonTimeSec[playerid]--;
 	if (PlayerPrisonTimeSec[playerid] <= 0)
@@ -157,6 +176,8 @@ public VRP_Internal_OnJailLoad(playerid, sessionToken, characterId)
 		|| VRP_GetCharacterID(playerid) != characterId
 		|| cache_num_rows() == 0) return 0;
 	cache_get_value_name_int(0, "jail_time_sec", PlayerPrisonTimeSec[playerid]);
+	PlayerPrisonDataLoaded[playerid] = true;
+	CallLocalFunction("VRP_OnPlayerPoliceJailLoaded", "dd", playerid, characterId);
 
 	if (PlayerPrisonTimeSec[playerid] > 0)
 	{
@@ -169,13 +190,26 @@ hook OnPlayerConnect(playerid)
 {
 	PlayerCuffed[playerid] = false;
 	PlayerEscortedBy[playerid] = INVALID_PLAYER_ID;
+	PlayerEscortedBySession[playerid] = 0;
 	PlayerPrisonTimeSec[playerid] = 0;
+	PlayerPrisonDataLoaded[playerid] = false;
 	return 1;
 }
 
 hook OnPlayerDisconnect(playerid, reason)
 {
-	if (VRP_IsCharacterLoaded(playerid) && PlayerPrisonTimeSec[playerid] > 0)
+	PlayerEscortedBy[playerid] = INVALID_PLAYER_ID;
+	PlayerEscortedBySession[playerid] = 0;
+	for (new i = 0; i < MAX_PLAYERS; i++)
+	{
+		if (PlayerEscortedBy[i] == playerid)
+		{
+			PlayerEscortedBy[i] = INVALID_PLAYER_ID;
+			PlayerEscortedBySession[i] = 0;
+		}
+	}
+
+	if (VRP_IsPlayerPoliceJailLoaded(playerid) && PlayerPrisonTimeSec[playerid] > 0)
 	{
 		new query[160];
 		mysql_format(VRP_GetDatabase(), query, sizeof(query),
