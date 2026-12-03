@@ -94,10 +94,12 @@ stock VRP_CreateCharacter(playerid, skin, Float:x, Float:y, Float:z, Float:a = 0
 forward VRP_Internal_OnCharCreate(playerid, sessionToken, accountId);
 public VRP_Internal_OnCharCreate(playerid, sessionToken, accountId)
 {
-	if (!VRP_IsPlayerSessionValid(playerid, sessionToken)
-		|| !VRP_IsAccountLogged(playerid) || VRP_GetAccountID(playerid) != accountId) return 0;
+	if (!VRP_IsPlayerSessionValid(playerid, sessionToken)) return 0;
 
+	// A sessão ainda é a mesma, então podemos limpar a pendência mesmo se a
+	// conta tiver sido invalidada antes da resposta do banco.
 	CharacterData[playerid][charPending] = false;
+	if (!VRP_IsAccountLogged(playerid) || VRP_GetAccountID(playerid) != accountId) return 0;
 	new characterId = cache_insert_id();
 	if (characterId <= 0)
 	{
@@ -122,16 +124,21 @@ stock VRP_LoadCharacter(playerid)
 		"SELECT * FROM vrp_characters WHERE account_id = %d LIMIT 1",
 		VRP_GetAccountID(playerid)
 	);
-	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnCharLoad", "dd",
-		playerid, VRP_GetPlayerSessionToken(playerid)
+	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnCharLoad", "ddd",
+		playerid, VRP_GetPlayerSessionToken(playerid), VRP_GetAccountID(playerid)
 	);
 	return 1;
 }
 
-forward VRP_Internal_OnCharLoad(playerid, sessionToken);
-public VRP_Internal_OnCharLoad(playerid, sessionToken)
+forward VRP_Internal_OnCharLoad(playerid, sessionToken, accountId);
+public VRP_Internal_OnCharLoad(playerid, sessionToken, accountId)
 {
-	if (!VRP_IsPlayerSessionValid(playerid, sessionToken) || !VRP_IsAccountLogged(playerid)) return 0;
+	if (!VRP_IsPlayerSessionValid(playerid, sessionToken)) return 0;
+	if (!VRP_IsAccountLogged(playerid) || VRP_GetAccountID(playerid) != accountId)
+	{
+		CharacterData[playerid][charPending] = false;
+		return 0;
+	}
 
 	if (cache_num_rows() == 0)
 	{
