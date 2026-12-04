@@ -24,7 +24,7 @@ Inspirado na arquitetura de frameworks modernos, o VRP separa completamente a l�
   * **Organizações, Empregos & Polícia:** Organizações com hierarquia de cargos e salários, empregos civis por rotas/etapas com progressão de Nível/XP, além de mecânicas policiais (algemas, escolta, prisão com timer persistente e ficha criminal/MDT).
   * **Sistema Médico:** Estado de ferido/desacordado no local da queda com cronômetro de sangramento (`Bleedout`) e reanimação por paramédicos.
   * **Propriedades, Lojas, Crafting, Aparência, Celular & Crime:** Casas/empresas com trancas e cofres, lojas públicas ou restritas por facção, bancadas de craft, skin e acessórios anexados persistentes, backend de celular (contatos/SMS/chamadas), roubos com cooldown e desmanche de veículos.
-* **Extensão de VoIP Opcional:** Módulo independente para **SAMPVoice** (`extensions/vrp_voice.inc`) com voz por proximidade e frequências de rádio criptografadas, ativado por uma única `#define`.
+* **Extensão de VoIP Opcional:** Módulo independente para **SAMPVoice** (`extensions/vrp_voice.inc`) com voz por proximidade e frequências de rádio, ativado por uma única `#define`.
 
 ---
 
