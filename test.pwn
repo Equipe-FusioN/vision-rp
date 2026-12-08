@@ -402,3 +402,201 @@ public VRP_OnPhoneCallAnswered(playerid, otherPlayer) { return 1; }
 public VRP_OnPhoneCallEnded(playerid, otherPlayer) { return 1; }
 public VRP_OnPhoneContactSaved(playerid, bool:success) { return 1; }
 public VRP_OnPhoneSMSStored(playerid, bool:success) { return 1; }
+
+
+// Callbacks obrigatorios para chamadas diretas dos modulos VRP.
+// O gamemode pode substituir estes stubs por implementacoes proprias.
+public VRP_OnLogCreated(const category[], const message[])
+{
+	return 1;
+}
+
+public VRP_OnAdminDutyChanged(playerid, bool:onDuty)
+{
+	return 1;
+}
+
+public VRP_OnAccountBanned(targetAccountId, adminAccountId, const reason[], expiresAt)
+{
+	return 1;
+}
+
+public VRP_OnAdminJailStarted(playerid, seconds, const reason[])
+{
+	return 1;
+}
+
+public VRP_OnAdminJailEnded(playerid)
+{
+	return 1;
+}
+
+public VRP_OnReportCreated(reportId, senderId, const reason[])
+{
+	return 1;
+}
+
+public VRP_OnReportClaimed(reportId, adminId)
+{
+	return 1;
+}
+
+public VRP_OnReportClosed(reportId, adminId)
+{
+	return 1;
+}
+
+public VRP_OnAccountChecked(playerid, bool:exists)
+{
+	return 1;
+}
+
+public VRP_OnAccountRegistered(playerid, accountId)
+{
+	return 1;
+}
+
+public VRP_OnAccountLogged(playerid, accountId)
+{
+	return 1;
+}
+
+public VRP_OnAccountLoginFailed(playerid, reason)
+{
+	return 1;
+}
+
+public VRP_OnAccountRegistrationFailed(playerid)
+{
+	return 1;
+}
+
+public VRP_OnRobberyStarted(playerid, robberyId, const name[], Float:x, Float:y, Float:z)
+{
+	return 1;
+}
+
+public VRP_OnRobberyCompleted(playerid, robberyId, const name[])
+{
+	return 1;
+}
+
+public VRP_OnVehicleChopCompleted(playerid, gameVehId, model)
+{
+	return 1;
+}
+
+public VRP_OnItemDroppedOnGround(dropId, playerid, const itemName[], amount, const metadata[], Float:x, Float:y, Float:z, vw, interior)
+{
+	return 1;
+}
+
+public VRP_OnGroundDropPickedUp(dropId, playerid, const itemName[], amount, const metadata[])
+{
+	return 1;
+}
+
+public VRP_OnGroundDropRemoved(dropId)
+{
+	return 1;
+}
+
+public VRP_OnGarageVehiclesFetched(playerid, garageId, count)
+{
+	return 1;
+}
+
+public VRP_OnVehicleImpounded(vehDbId, officerCharId, fineAmount, const reason[])
+{
+	return 1;
+}
+
+public VRP_OnVehReleasedFromImpound(playerid, vehDbId, finePaid)
+{
+	return 1;
+}
+
+public VRP_OnVehicleReleaseResult(playerid, vehDbId, bool:success)
+{
+	return 1;
+}
+
+public VRP_OnCraftStarted(playerid, recipeId, const resultItem[], durationMs)
+{
+	return 1;
+}
+
+public VRP_OnCraftCompleted(playerid, recipeId, const resultItem[], amount)
+{
+	return 1;
+}
+
+public VRP_OnSkinChanged(playerid, newSkin)
+{
+	return 1;
+}
+
+public VRP_OnAccessoryUpdated(playerid, slot, bool:equipped)
+{
+	return 1;
+}
+
+public VRP_OnItemUsed(playerid, slot, const itemName[], const metadata[])
+{
+	return 1;
+}
+
+public VRP_OnMoneyChanged(playerid, newCash, oldCash, const reason[])
+{
+	return 1;
+}
+
+public VRP_OnBankChanged(playerid, newBank, oldBank, const reason[])
+{
+	return 1;
+}
+
+public VRP_OnBankStatementFetched(playerid, count)
+{
+	return 1;
+}
+
+public VRP_OnInvoiceCreated(targetCharId, invoiceId, amount, const title[])
+{
+	return 1;
+}
+
+public VRP_OnInvoiceCreationResult(targetCharId, invoiceId, bool:success)
+{
+	return 1;
+}
+
+public VRP_OnInvoicePaid(playerid, invoiceId, amount)
+{
+	return 1;
+}
+
+public VRP_OnInvoicePaymentResult(playerid, invoiceId, bool:success)
+{
+	return 1;
+}
+
+public VRP_OnDirtyMoneyChanged(playerid, newDirty, oldDirty, const reason[])
+{
+	return 1;
+}
+
+public VRP_OnMoneyLaundered(playerid, dirtyAmount, cleanReceived, feeAmount)
+{
+	return 1;
+}
+
+public VRP_OnPlayerInteract(playerid, pointId, const tag[], extraId)
+{
+	return 1;
+}
+
+public VRP_OnPlayerNotify(playerid, const type[], const message[], durationMs)
+{
+	return 0;
+}
