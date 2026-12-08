@@ -231,7 +231,7 @@ public VRP_Intern_OnPropertyBuyUpdated(playerid, propId, sessionToken, character
 	if (cache_affected_rows() <= 0)
 	{
 		if (VRP_IsPlayerSessionValid(playerid, sessionToken))
-			VRP_OnPropertyPurchaseResult(playerid, propId, 0);
+			VRP_OnPropertyPurchaseResult(playerid, propId, false);
 		return 0;
 	}
 	if (propId < 0 || propId >= VRP_MAX_PROPERTIES || !Iter_Contains(VRP_Properties, propId)) return 0;
@@ -255,7 +255,7 @@ public VRP_Intern_OnPropertyBuyFetch(playerid, propId, sessionToken, characterId
 	if (cache_num_rows() == 0 || propId < 0 || propId >= VRP_MAX_PROPERTIES)
 	{
 		if (VRP_IsPlayerSessionValid(playerid, sessionToken))
-			VRP_OnPropertyPurchaseResult(playerid, propId, 0);
+			VRP_OnPropertyPurchaseResult(playerid, propId, false);
 		return 0;
 	}
 
@@ -278,7 +278,7 @@ public VRP_Intern_OnPropertyBuyFetch(playerid, propId, sessionToken, characterId
 
 	VRP_ApplyBankBalanceUpdate(playerid, newBank, "Property Purchase");
 	VRP_OnPropertyPurchased(playerid, propId);
-	VRP_OnPropertyPurchaseResult(playerid, propId, 1);
+	VRP_OnPropertyPurchaseResult(playerid, propId, true);
 	return 1;
 }
 
@@ -352,7 +352,7 @@ public VRP_Intern_OnPropertSafeCashUpd(playerid, propId, sessionToken, character
 	if (cache_affected_rows() <= 0)
 	{
 		if (VRP_IsPlayerSessionValid(playerid, sessionToken))
-			VRP_OnPropertySafeCashChanged(playerid, propId, amount, deposit, 0);
+			VRP_OnPropertySafeCashChanged(playerid, propId, amount, bool:deposit, false);
 		return 0;
 	}
 
@@ -394,7 +394,7 @@ public VRP_Intern_OnPropSafeCashFetch(playerid, propId, sessionToken, characterI
 			VRP_ApplyCashBalanceUpdate(playerid, newCash, "Property Safe Deposit");
 		else
 			VRP_ApplyCashBalanceUpdate(playerid, newCash, "Property Safe Withdraw");
-		VRP_OnPropertySafeCashChanged(playerid, propId, amount, deposit, success);
+		VRP_OnPropertySafeCashChanged(playerid, propId, amount, bool:deposit, bool:success);
 	}
 	return 1;
 }
