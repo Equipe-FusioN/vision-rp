@@ -142,7 +142,7 @@ public VRP_Intern_OnFreeShopPurchCheck(playerid, sessionToken, characterId, shop
 	{
 		if (ShopPendingSessionToken[playerid] == sessionToken) ShopPurchasePending[playerid] = false;
 		if (VRP_IsPlayerSessionValid(playerid, sessionToken))
-			VRP_OnShopItemPurchaseResult(playerid, shopId, itemName, amount, totalPrice, 0);
+			VRP_OnShopItemPurchaseResult(playerid, shopId, itemName, amount, totalPrice, false);
 		return 0;
 	}
 	if (!VRP_IsPlayerSessionValid(playerid, sessionToken)
@@ -162,7 +162,7 @@ public VRP_Intern_OnShopPurchaseDebit(playerid, sessionToken, characterId, shopI
 	{
 		if (ShopPendingSessionToken[playerid] == sessionToken) ShopPurchasePending[playerid] = false;
 		if (VRP_IsPlayerSessionValid(playerid, sessionToken))
-			VRP_OnShopItemPurchaseResult(playerid, shopId, itemName, amount, totalPrice, 0);
+			VRP_OnShopItemPurchaseResult(playerid, shopId, itemName, amount, totalPrice, false);
 		return 0;
 	}
 
@@ -222,7 +222,7 @@ hook VRP_OnInvAsyncGiveResult(playerid, requestId, sessionToken, characterId, bo
 			&& VRP_IsCharacterLoaded(playerid) && VRP_GetCharacterID(playerid) == characterId)
 		{
 			VRP_OnShopItemPurchased(playerid, shopId, itemName, amount, totalPrice);
-			VRP_OnShopItemPurchaseResult(playerid, shopId, itemName, amount, totalPrice, 1);
+			VRP_OnShopItemPurchaseResult(playerid, shopId, itemName, amount, totalPrice, true);
 		}
 		return 1;
 	}
@@ -237,7 +237,7 @@ static stock VRP_Internal_RefundShopPurchase(characterId, totalPrice, bool:useBa
 	{
 		if (ShopPendingSessionToken[playerid] == sessionToken) ShopPurchasePending[playerid] = false;
 		if (VRP_IsPlayerSessionValid(playerid, sessionToken))
-			VRP_OnShopItemPurchaseResult(playerid, shopId, itemName, amount, totalPrice, 0);
+			VRP_OnShopItemPurchaseResult(playerid, shopId, itemName, amount, totalPrice, false);
 		return 1;
 	}
 	new query[192];
@@ -274,7 +274,7 @@ public VRP_Intern_OnShopPurchaseRefund(playerid, sessionToken, characterId, shop
 	}
 	if (ShopPendingSessionToken[playerid] == sessionToken) ShopPurchasePending[playerid] = false;
 	if (VRP_IsPlayerSessionValid(playerid, sessionToken))
-		VRP_OnShopItemPurchaseResult(playerid, shopId, itemName, amount, totalPrice, 0);
+		VRP_OnShopItemPurchaseResult(playerid, shopId, itemName, amount, totalPrice, false);
 	return refunded;
 }
 
