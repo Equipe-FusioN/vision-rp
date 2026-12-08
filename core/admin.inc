@@ -48,7 +48,7 @@ stock bool:VRP_SetPlayerAdminDuty(playerid, bool:onDuty)
 	if (!VRP_IsAccountLogged(playerid)) return false;
 	if (onDuty && VRP_GetAccountAdminLevel(playerid) <= 0) return false;
 	PlayerAdminDuty[playerid] = onDuty;
-	CallLocalFunction("VRP_OnAdminDutyChanged", "db", playerid, onDuty);
+	VRP_OnAdminDutyChanged(playerid, onDuty);
 	return true;
 }
 
@@ -66,7 +66,7 @@ stock VRP_BanAccount(targetAccountId, adminAccountId, const reason[], durationSe
 	);
 	mysql_tquery(VRP_GetDatabase(), query);
 
-	CallLocalFunction("VRP_OnAccountBanned", "ddsd", targetAccountId, adminAccountId, reason, expiresAt);
+	VRP_OnAccountBanned(targetAccountId, adminAccountId, reason, expiresAt);
 	return 1;
 }
 
@@ -111,7 +111,7 @@ stock bool:VRP_SetPlayerAdminJail(playerid, seconds, const reason[] = "Rule Viol
 	);
 	mysql_tquery(VRP_GetDatabase(), query);
 
-	CallLocalFunction("VRP_OnAdminJailStarted", "dds", playerid, seconds, reason);
+	VRP_OnAdminJailStarted(playerid, seconds, reason);
 	return true;
 }
 
@@ -137,7 +137,7 @@ ptask VRP_AdminJailTick[1000](playerid)
 		);
 		mysql_tquery(VRP_GetDatabase(), query);
 
-		CallLocalFunction("VRP_OnAdminJailEnded", "d", playerid);
+		VRP_OnAdminJailEnded(playerid);
 	}
 }
 
@@ -157,7 +157,7 @@ stock VRP_CreateReport(playerid, const reason[])
 			ReportList[i][repClaimedByID] = INVALID_PLAYER_ID;
 			ReportList[i][repCreatedAt] = gettime();
 
-			CallLocalFunction("VRP_OnReportCreated", "dds", i, playerid, reason);
+			VRP_OnReportCreated(i, playerid, reason);
 			return i;
 		}
 	}
@@ -172,7 +172,7 @@ stock bool:VRP_ClaimReport(reportId, adminId)
 		&& ReportList[reportId][repClaimedByID] != adminId) return false;
 
 	ReportList[reportId][repClaimedByID] = adminId;
-	CallLocalFunction("VRP_OnReportClaimed", "dd", reportId, adminId);
+	VRP_OnReportClaimed(reportId, adminId);
 	return true;
 }
 
@@ -183,7 +183,7 @@ stock bool:VRP_CloseReport(reportId, adminId = INVALID_PLAYER_ID)
 	if (reportId < 0 || reportId >= VRP_MAX_REPORTS || !ReportList[reportId][repActive]) return false;
 
 	ReportList[reportId][repActive] = false;
-	CallLocalFunction("VRP_OnReportClosed", "dd", reportId, adminId);
+	VRP_OnReportClosed(reportId, adminId);
 	return true;
 }
 
@@ -209,11 +209,11 @@ public VRP_Internal_OnAdminJailLoad(playerid, sessionToken, characterId)
 		|| cache_num_rows() == 0) return 0;
 	cache_get_value_name_int(0, "admin_jail_sec", PlayerAdminJailSec[playerid]);
 	PlayerAdminJailLoaded[playerid] = true;
-	CallLocalFunction("VRP_OnPlayerAdminJailLoaded", "dd", playerid, characterId);
+	VRP_OnPlayerAdminJailLoaded(playerid, characterId);
 
 	if (PlayerAdminJailSec[playerid] > 0)
 	{
-		CallLocalFunction("VRP_OnAdminJailStarted", "dds", playerid, PlayerAdminJailSec[playerid], "Pending Sentence");
+		VRP_OnAdminJailStarted(playerid, PlayerAdminJailSec[playerid], "Pending Sentence");
 	}
 	return 1;
 }

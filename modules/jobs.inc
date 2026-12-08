@@ -191,9 +191,8 @@ public VRP_Internal_OnJobTaskSettled(playerid, sessionToken, characterId, jobId)
 	if (VRP_IsPlayerSessionValid(playerid, sessionToken))
 	{
 		if (success)
-			CallLocalFunction("VRP_OnJobTaskCompleted", "ddddb", playerid, jobId,
-				PlayerJobPendingPayout[playerid], PlayerJobPendingXPGained[playerid], PlayerJobPendingLeveled[playerid]);
-		CallLocalFunction("VRP_OnJobTaskResult", "dddd", playerid, jobId, PlayerJobPendingPayout[playerid], success);
+			VRP_OnJobTaskCompleted(playerid, jobId, PlayerJobPendingPayout[playerid], PlayerJobPendingXPGained[playerid], PlayerJobPendingLeveled[playerid]);
+		VRP_OnJobTaskResult(playerid, jobId, PlayerJobPendingPayout[playerid], success);
 	}
 	return success;
 }
@@ -223,7 +222,7 @@ stock bool:VRP_EndJobShift(playerid)
 	PlayerJobState[playerid][pJobTotalSteps] = 0;
 	PlayerJobState[playerid][pJobDeliveriesCount] = 0;
 
-	CallLocalFunction("VRP_OnJobShiftEnded", "ddd", playerid, jobId, deliveries);
+	VRP_OnJobShiftEnded(playerid, jobId, deliveries);
 	return true;
 }
 
@@ -293,8 +292,8 @@ public VRP_Internal_OnPlayerJobChanged(playerid, sessionToken, characterId, oldJ
 		PlayerJobChangePending[playerid] = false;
 		new newJob = PlayerJobState[playerid][pJobID];
 		if (!success) PlayerJobState[playerid][pJobID] = oldJob;
-		else CallLocalFunction("VRP_OnPlayerJobChanged", "ddd", playerid, newJob, oldJob);
-		CallLocalFunction("VRP_OnPlayerJobChangeResult", "dddd", playerid, newJob, oldJob, success);
+		else VRP_OnPlayerJobChanged(playerid, newJob, oldJob);
+		VRP_OnPlayerJobChangeResult(playerid, newJob, oldJob, success);
 	}
 	return success;
 }
@@ -312,8 +311,8 @@ stock bool:VRP_StartJobShift(playerid, totalSteps = 1)
 	PlayerJobState[playerid][pJobTotalSteps] = (totalSteps < 1) ? 1 : totalSteps;
 	PlayerJobState[playerid][pJobDeliveriesCount] = 0;
 
-	CallLocalFunction("VRP_OnJobShiftStarted", "dd", playerid, jobId);
-	CallLocalFunction("VRP_OnJobStepUpdated", "dddd", playerid, jobId, 1, PlayerJobState[playerid][pJobTotalSteps]);
+	VRP_OnJobShiftStarted(playerid, jobId);
+	VRP_OnJobStepUpdated(playerid, jobId, 1, PlayerJobState[playerid][pJobTotalSteps]);
 	return true;
 }
 
@@ -337,7 +336,7 @@ stock bool:VRP_AdvanceJobStep(playerid)
 		PlayerJobState[playerid][pJobStep] = 1;
 	}
 
-	CallLocalFunction("VRP_OnJobStepUpdated", "dddd", playerid, jobId, PlayerJobState[playerid][pJobStep], PlayerJobState[playerid][pJobTotalSteps]);
+	VRP_OnJobStepUpdated(playerid, jobId, PlayerJobState[playerid][pJobStep], PlayerJobState[playerid][pJobTotalSteps]);
 	return true;
 }
 
@@ -413,7 +412,7 @@ static stock VRP_Internal_CheckJobsLoaded(playerid, characterId)
 {
 	if (PlayerJobCoreLoaded[playerid] && PlayerJobStatsLoaded[playerid])
 	{
-		CallLocalFunction("VRP_OnPlayerJobsLoaded", "dd", playerid, characterId);
+		VRP_OnPlayerJobsLoaded(playerid, characterId);
 	}
 }
 

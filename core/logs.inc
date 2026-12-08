@@ -23,7 +23,7 @@ stock VRP_Log(const category[], const message[], const webhookUrl[] = "")
 		HTTP(0, HTTP_POST, webhookUrl, payload, "VRP_OnWebhookResponse");
 	}
 
-	CallLocalFunction("VRP_OnLogCreated", "ss", category, message);
+	VRP_OnLogCreated(category, message);
 	return 1;
 }
 

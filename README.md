@@ -107,6 +107,12 @@ public VRP_OnCharacterLoaded(playerid, characterId)
 }
 ```
 
+### Contrato dos callbacks
+
+Os callbacks públicos `VRP_On...` são despachados por chamadas Pawn diretas. Portanto, o gamemode deve implementar com `public` cada callback que os módulos do VRP podem invocar. A ausência de uma implementação gera erro de compilação, intencionalmente, em vez de falhar silenciosamente em runtime.
+
+O arquivo `test.pwn` contém implementações mínimas de referência para os callbacks. Substitua os stubs pela lógica do seu gamemode. Em `VRP_OnPlayerNotify`, retorne `1` quando sua UI customizada exibir a notificação e `0` para permitir o fallback no chat.
+
 ---
 
 ## Modelo de Conta e Personagem

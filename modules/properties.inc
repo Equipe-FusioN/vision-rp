@@ -114,7 +114,7 @@ public VRP_Internal_OnPropsLoaded(loadToken)
 			i, loadToken, PropertyData[i][propDbID]);
 	}
 	VRP_PropertiesLoaded = true;
-	CallLocalFunction("VRP_OnPropertiesLoaded", "d", rows);
+	VRP_OnPropertiesLoaded(rows);
 	return 1;
 }
 
@@ -138,7 +138,7 @@ public VRP_Internal_OnPropStorageLoad(propId, loadToken, propertyDbId)
 		}
 	}
 	PropertyStorageLoaded[propId] = true;
-	CallLocalFunction("VRP_OnPropertyStorageLoaded", "d", propId);
+	VRP_OnPropertyStorageLoaded(propId);
 	return 1;
 }
 
@@ -231,7 +231,7 @@ public VRP_Intern_OnPropertyBuyUpdated(playerid, propId, sessionToken, character
 	if (cache_affected_rows() <= 0)
 	{
 		if (VRP_IsPlayerSessionValid(playerid, sessionToken))
-			CallLocalFunction("VRP_OnPropertyPurchaseResult", "ddd", playerid, propId, 0);
+			VRP_OnPropertyPurchaseResult(playerid, propId, false);
 		return 0;
 	}
 	if (propId < 0 || propId >= VRP_MAX_PROPERTIES || !Iter_Contains(VRP_Properties, propId)) return 0;
@@ -255,7 +255,7 @@ public VRP_Intern_OnPropertyBuyFetch(playerid, propId, sessionToken, characterId
 	if (cache_num_rows() == 0 || propId < 0 || propId >= VRP_MAX_PROPERTIES)
 	{
 		if (VRP_IsPlayerSessionValid(playerid, sessionToken))
-			CallLocalFunction("VRP_OnPropertyPurchaseResult", "ddd", playerid, propId, 0);
+			VRP_OnPropertyPurchaseResult(playerid, propId, false);
 		return 0;
 	}
 
@@ -277,8 +277,8 @@ public VRP_Intern_OnPropertyBuyFetch(playerid, propId, sessionToken, characterId
 		|| !VRP_IsEconomyLoaded(playerid)) return 1;
 
 	VRP_ApplyBankBalanceUpdate(playerid, newBank, "Property Purchase");
-	CallLocalFunction("VRP_OnPropertyPurchased", "dd", playerid, propId);
-	CallLocalFunction("VRP_OnPropertyPurchaseResult", "ddd", playerid, propId, 1);
+	VRP_OnPropertyPurchased(playerid, propId);
+	VRP_OnPropertyPurchaseResult(playerid, propId, true);
 	return 1;
 }
 
@@ -289,7 +289,7 @@ stock bool:VRP_TogglePropertyLock(playerid, propId)
 	if (PropertyData[propId][propOwnerCharID] != VRP_GetCharacterID(playerid)) return false;
 
 	PropertyData[propId][propLocked] = !PropertyData[propId][propLocked];
-	CallLocalFunction("VRP_OnPropertyLockChanged", "db", propId, PropertyData[propId][propLocked]);
+	VRP_OnPropertyLockChanged(propId, PropertyData[propId][propLocked]);
 	return true;
 }
 
@@ -352,7 +352,7 @@ public VRP_Intern_OnPropertSafeCashUpd(playerid, propId, sessionToken, character
 	if (cache_affected_rows() <= 0)
 	{
 		if (VRP_IsPlayerSessionValid(playerid, sessionToken))
-			CallLocalFunction("VRP_OnPropertySafeCashChanged", "ddddd", playerid, propId, amount, deposit, 0);
+			VRP_OnPropertySafeCashChanged(playerid, propId, amount, bool:deposit, false);
 		return 0;
 	}
 
@@ -394,7 +394,7 @@ public VRP_Intern_OnPropSafeCashFetch(playerid, propId, sessionToken, characterI
 			VRP_ApplyCashBalanceUpdate(playerid, newCash, "Property Safe Deposit");
 		else
 			VRP_ApplyCashBalanceUpdate(playerid, newCash, "Property Safe Withdraw");
-		CallLocalFunction("VRP_OnPropertySafeCashChanged", "ddddd", playerid, propId, amount, deposit, success);
+		VRP_OnPropertySafeCashChanged(playerid, propId, amount, bool:deposit, bool:success);
 	}
 	return 1;
 }
@@ -437,10 +437,10 @@ public VRP_Intern_OnPropStoragePutSave(propertyDbId, slot, amount, const itemNam
 	{
 		if (PropertyData[i][propDbID] != propertyDbId) continue;
 		PropertyStorageMutationPending[i] = false;
-		CallLocalFunction("VRP_OnPropStorageMutationResult", "ddd", i, slot, success);
+		VRP_OnPropStorageMutationResult(i, slot, success);
 		if (!success && slot >= 0 && slot < VRP_PROPERTY_STORAGE_SLOTS)
 			PropertyStorage[i][slot][pSlotUsed] = false;
-		if (success) CallLocalFunction("VRP_OnPropertyStorageUpdated", "d", i);
+		if (success) VRP_OnPropertyStorageUpdated(i);
 		return success;
 	}
 	return success;
@@ -494,9 +494,9 @@ public VRP_Intern_OnPropertyItemTakenn(playerid, sessionToken, characterId, prop
 			PropertyStorage[propId][propertySlot][pSlotAmount] -= amount;
 			if (PropertyStorage[propId][propertySlot][pSlotAmount] <= 0)
 				PropertyStorage[propId][propertySlot][pSlotUsed] = false;
-			CallLocalFunction("VRP_OnPropertyStorageUpdated", "d", propId);
+			VRP_OnPropertyStorageUpdated(propId);
 		}
-		CallLocalFunction("VRP_OnPropStorageMutationResult", "ddd", propId, propertySlot, success);
+		VRP_OnPropStorageMutationResult(propId, propertySlot, success);
 	}
 
 	if (VRP_IsPlayerSessionValid(playerid, sessionToken)

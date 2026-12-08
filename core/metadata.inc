@@ -130,7 +130,7 @@ public VRP_Internal_OnMetaSaved(playerid, sessionToken, characterId, slot, bool:
 				CharacterMetadata[playerid][slot][metaValue][0] = '\0';
 			}
 		}
-		CallLocalFunction("VRP_OnMetadataMutationResult", "dsb", playerid, key, success);
+		VRP_OnMetadataMutationResult(playerid, key, success);
 	}
 	return success;
 }
@@ -163,7 +163,7 @@ public VRP_Internal_OnMetaLoaded(playerid, sessionToken, characterId)
 		cache_get_value_name(i, "meta_value", CharacterMetadata[playerid][i][metaValue], VRP_MAX_META_VAL_LEN);
 	}
 	MetadataLoaded[playerid] = true;
-	CallLocalFunction("VRP_OnMetadataLoaded", "dd", playerid, characterId);
+	VRP_OnMetadataLoaded(playerid, characterId);
 	return 1;
 }
 

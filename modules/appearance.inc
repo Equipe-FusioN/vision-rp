@@ -48,7 +48,7 @@ stock bool:VRP_SetCharacterSkin(playerid, skinId)
 	);
 	mysql_tquery(VRP_GetDatabase(), query);
 
-	CallLocalFunction("VRP_OnSkinChanged", "dd", playerid, skinId);
+	VRP_OnSkinChanged(playerid, skinId);
 	return true;
 }
 
@@ -81,7 +81,7 @@ stock bool:VRP_SetCharacterAccessory(playerid, slot, modelId, boneId, Float:fOff
 	);
 	mysql_tquery(VRP_GetDatabase(), query);
 
-	CallLocalFunction("VRP_OnAccessoryUpdated", "ddb", playerid, slot, true);
+	VRP_OnAccessoryUpdated(playerid, slot, true);
 	return true;
 }
 
@@ -101,7 +101,7 @@ stock bool:VRP_RemoveCharacterAccessory(playerid, slot)
 	);
 	mysql_tquery(VRP_GetDatabase(), query);
 
-	CallLocalFunction("VRP_OnAccessoryUpdated", "ddb", playerid, slot, false);
+	VRP_OnAccessoryUpdated(playerid, slot, false);
 	return true;
 }
 
@@ -176,7 +176,7 @@ public VRP_Internal_OnAccLoaded(playerid, sessionToken, characterId)
 	}
 	PlayerAccessoriesLoaded[playerid] = true;
 	VRP_ReapplyCharAccessories(playerid);
-	CallLocalFunction("VRP_OnCharAccessoriesLoaded", "dd", playerid, characterId);
+	VRP_OnCharAccessoriesLoaded(playerid, characterId);
 	return 1;
 }
 

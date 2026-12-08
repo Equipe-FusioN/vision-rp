@@ -74,7 +74,7 @@ stock VRP_SetVehicleFuel(vrpVehId, Float:fuel)
 	if (fuel > 100.0) fuel = 100.0;
 
 	VehicleData[vrpVehId][vehFuel] = fuel;
-	CallLocalFunction("VRP_OnVehicleFuelUpdated", "ddf", vrpVehId, VehicleData[vrpVehId][vehGameID], fuel);
+	VRP_OnVehicleFuelUpdated(vrpVehId, VehicleData[vrpVehId][vehGameID], fuel);
 	return 1;
 }
 
@@ -191,7 +191,7 @@ public VRP_Internal_OnVehCreated(playerid, const plate[], sessionToken, characte
 	new vehDbId = cache_insert_id();
 	if (vehDbId <= 0)
 	{
-		CallLocalFunction("VRP_OnVehiclePurchaseFailed", "d", playerid);
+		VRP_OnVehiclePurchaseFailed(playerid);
 		return 1;
 	}
 
@@ -199,7 +199,7 @@ public VRP_Internal_OnVehCreated(playerid, const plate[], sessionToken, characte
 	format(meta, sizeof(meta), "plate:%s", plate);
 	VRP_GiveItem(playerid, "vehicle_key", 1, meta);
 
-	CallLocalFunction("VRP_OnVehiclePurchased", "dds", playerid, vehDbId, plate);
+	VRP_OnVehiclePurchased(playerid, vehDbId, plate);
 	return 1;
 }
 
@@ -313,7 +313,7 @@ public VRP_Internal_OnVehFetch(slot, Float:x, Float:y, Float:z, Float:a)
 		slot, VehicleData[slot][vehLoadToken], VehicleData[slot][vehDbID]
 	);
 
-	CallLocalFunction("VRP_OnVehicleSpawned", "dd", slot, gameVehId);
+	VRP_OnVehicleSpawned(slot, gameVehId);
 	return 1;
 }
 
@@ -339,7 +339,7 @@ public VRP_Internal_OnTrunkLoaded(slot, loadToken, vehDbId)
 		}
 	}
 	VehicleData[slot][vehTrunkLoaded] = true;
-	CallLocalFunction("VRP_OnVehicleTrunkLoaded", "dd", slot, VehicleData[slot][vehGameID]);
+	VRP_OnVehicleTrunkLoaded(slot, VehicleData[slot][vehGameID]);
 	return 1;
 }
 
@@ -379,7 +379,7 @@ public VRP_Intern_OnOwnedVehicleSaved(vrpVehId, vehicleDbId)
 
 	new bool:success = (mysql_errno(VRP_GetDatabase()) == 0);
 	VehicleSavePending[vrpVehId] = false;
-	CallLocalFunction("VRP_OnVehicleSaveResult", "dd", vrpVehId, success);
+	VRP_OnVehicleSaveResult(vrpVehId, success);
 	if (VehicleDespawnPending[vrpVehId])
 	{
 		VehicleDespawnPending[vrpVehId] = false;
@@ -388,7 +388,7 @@ public VRP_Intern_OnOwnedVehicleSaved(vrpVehId, vehicleDbId)
 			DestroyVehicle(VehicleData[vrpVehId][vehGameID]);
 			VehicleData[vrpVehId][vehSpawned] = false;
 			Iter_Remove(VRP_SpawnedVehicles, vrpVehId);
-			CallLocalFunction("VRP_OnVehicleDespawned", "d", vrpVehId);
+			VRP_OnVehicleDespawned(vrpVehId);
 		}
 	}
 	return success;
@@ -420,7 +420,7 @@ stock bool:VRP_ToggleVehicleLock(vrpVehId)
 	GetVehicleParamsEx(VehicleData[vrpVehId][vehGameID], engine, lights, alarm, doors, bonnet, boot, objective);
 	SetVehicleParamsEx(VehicleData[vrpVehId][vehGameID], engine, lights, alarm, VehicleData[vrpVehId][vehLocked] ? VEHICLE_PARAMS_ON : VEHICLE_PARAMS_OFF, bonnet, boot, objective);
 
-	CallLocalFunction("VRP_OnVehicleLockChanged", "db", vrpVehId, VehicleData[vrpVehId][vehLocked]);
+	VRP_OnVehicleLockChanged(vrpVehId, VehicleData[vrpVehId][vehLocked]);
 	return true;
 }
 
@@ -432,7 +432,7 @@ public VRP_Intern_OnTrunkMutationSaved(vehicleDbId, slot, oldAmount, const itemN
 	{
 		if (VehicleData[i][vehDbID] != vehicleDbId) continue;
 		VehicleTrunkMutationPending[i] = false;
-		CallLocalFunction("VRP_OnVehTrunkMutationResult", "ddd", i, slot, success);
+		VRP_OnVehTrunkMutationResult(i, slot, success);
 		if (!success && slot >= 0 && slot < VRP_VEHICLE_TRUNK_SLOTS)
 		{
 			if (oldAmount == 0)

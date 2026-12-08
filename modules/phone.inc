@@ -58,7 +58,7 @@ public VRP_Intern_OnPhoneContactSaved(playerid, sessionToken, characterId)
 	if (VRP_IsPlayerSessionValid(playerid, sessionToken)
 		&& VRP_IsCharacterLoaded(playerid) && VRP_GetCharacterID(playerid) == characterId)
 	{
-		CallLocalFunction("VRP_OnPhoneContactSaved", "dd", playerid, success);
+		VRP_OnPhoneContactSaved(playerid, success);
 	}
 	return success;
 }
@@ -89,12 +89,12 @@ public VRP_Internal_OnPhoneSMSStored(playerid, sessionToken, characterId, const 
 	{
 		new targetId = VRP_GetPlayerByPhoneNumber(targetNumber);
 		if (targetId != INVALID_PLAYER_ID)
-			CallLocalFunction("VRP_OnPhoneSMSReceived", "dss", targetId, senderNumber, message);
+			VRP_OnPhoneSMSReceived(targetId, senderNumber, message);
 	}
 	if (VRP_IsPlayerSessionValid(playerid, sessionToken)
 		&& VRP_IsCharacterLoaded(playerid) && VRP_GetCharacterID(playerid) == characterId)
 	{
-		CallLocalFunction("VRP_OnPhoneSMSStored", "dd", playerid, success);
+		VRP_OnPhoneSMSStored(playerid, success);
 	}
 	return success;
 }
@@ -110,7 +110,7 @@ stock bool:VRP_StartPhoneCall(playerid, const targetNumber[])
 	PlayerInCallWith[playerid] = targetId;
 	PlayerInCallWith[targetId] = playerid;
 
-	CallLocalFunction("VRP_OnPhoneIncomingCall", "dds", targetId, playerid, PlayerPhoneNumber[playerid]);
+	VRP_OnPhoneIncomingCall(targetId, playerid, PlayerPhoneNumber[playerid]);
 	return true;
 }
 
@@ -119,7 +119,7 @@ stock bool:VRP_AnswerPhoneCall(playerid)
 	new caller = PlayerInCallWith[playerid];
 	if (caller == INVALID_PLAYER_ID) return false;
 
-	CallLocalFunction("VRP_OnPhoneCallAnswered", "dd", playerid, caller);
+	VRP_OnPhoneCallAnswered(playerid, caller);
 	return true;
 }
 
@@ -131,7 +131,7 @@ stock bool:VRP_HangupPhoneCall(playerid)
 	PlayerInCallWith[playerid] = INVALID_PLAYER_ID;
 	PlayerInCallWith[other] = INVALID_PLAYER_ID;
 
-	CallLocalFunction("VRP_OnPhoneCallEnded", "dd", playerid, other);
+	VRP_OnPhoneCallEnded(playerid, other);
 	return true;
 }
 

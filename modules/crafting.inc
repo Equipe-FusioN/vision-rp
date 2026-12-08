@@ -141,7 +141,7 @@ stock bool:VRP_StartCrafting(playerid, recipeId)
 		playerid, recipeId, VRP_GetPlayerSessionToken(playerid)
 	);
 
-	CallLocalFunction("VRP_OnCraftStarted", "ddsd", playerid, recipeId, CraftRecipes[recipeId][recResultItem], CraftRecipes[recipeId][recCraftTimeMs]);
+	VRP_OnCraftStarted(playerid, recipeId, CraftRecipes[recipeId][recResultItem], CraftRecipes[recipeId][recCraftTimeMs]);
 	return true;
 }
 
@@ -157,14 +157,14 @@ public VRP_Internal_FinishCraft(playerid, recipeId, sessionToken)
 		|| !VRP_Intern_HasRecipeIngredient(playerid, recipeId))
 	{
 		PlayerCrafting[playerid] = false;
-		CallLocalFunction("VRP_OnCraftCancelled", "dd", playerid, recipeId);
+		VRP_OnCraftCancelled(playerid, recipeId);
 		return 0;
 	}
 
 	if (!VRP_Internal_ConsumeRecipe(playerid, recipeId))
 	{
 		PlayerCrafting[playerid] = false;
-		CallLocalFunction("VRP_OnCraftCancelled", "dd", playerid, recipeId);
+		VRP_OnCraftCancelled(playerid, recipeId);
 		return 0;
 	}
 
@@ -176,12 +176,12 @@ public VRP_Internal_FinishCraft(playerid, recipeId, sessionToken)
 			VRP_GiveItem(playerid, CraftRecipeIngItem[recipeId][i], CraftRecipes[recipeId][recIngAmount][i]);
 		}
 		PlayerCrafting[playerid] = false;
-		CallLocalFunction("VRP_OnCraftCancelled", "dd", playerid, recipeId);
+		VRP_OnCraftCancelled(playerid, recipeId);
 		return 0;
 	}
 
 	PlayerCrafting[playerid] = false;
-	CallLocalFunction("VRP_OnCraftCompleted", "ddsd", playerid, recipeId, CraftRecipes[recipeId][recResultItem], CraftRecipes[recipeId][recResultAmount]);
+	VRP_OnCraftCompleted(playerid, recipeId, CraftRecipes[recipeId][recResultItem], CraftRecipes[recipeId][recResultAmount]);
 	return 1;
 }
 

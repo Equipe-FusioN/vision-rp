@@ -50,7 +50,7 @@ stock bool:VRP_SetPlayerCuffed(playerid, bool:cuffed, officerid = INVALID_PLAYER
 		PlayerEscortedBySession[playerid] = 0;
 	}
 
-	CallLocalFunction("VRP_OnPlayerCuffChanged", "ddb", playerid, officerid, cuffed);
+	VRP_OnPlayerCuffChanged(playerid, officerid, cuffed);
 	return true;
 }
 
@@ -122,9 +122,9 @@ public VRP_Internal_OnJailSaved(playerid, sessionToken, characterId, seconds, of
 	{
 		PlayerPrisonTimeSec[playerid] = seconds;
 		if (PlayerCuffed[playerid]) VRP_SetPlayerCuffed(playerid, false);
-		CallLocalFunction("VRP_OnPlayerJailed", "ddds", playerid, officerid, seconds, reason);
+		VRP_OnPlayerJailed(playerid, officerid, seconds, reason);
 	}
-	CallLocalFunction("VRP_OnPlayerJailMutationResult", "dddd", playerid, characterId, seconds, success);
+	VRP_OnPlayerJailMutationResult(playerid, characterId, seconds, success);
 	return success;
 }
 
@@ -153,8 +153,8 @@ public VRP_Internal_OnJailTimeReduced(playerid, sessionToken, characterId, secon
 	PlayerJailMutationPending[playerid] = false;
 	if (!success) return 0;
 	PlayerPrisonTimeSec[playerid] = seconds;
-	if (seconds == 0) CallLocalFunction("VRP_OnPlayerReleasedFromJail", "d", playerid);
-	CallLocalFunction("VRP_OnPlayerJailMutationResult", "dddd", playerid, characterId, seconds, success);
+	if (seconds == 0) VRP_OnPlayerReleasedFromJail(playerid);
+	VRP_OnPlayerJailMutationResult(playerid, characterId, seconds, success);
 	return 1;
 }
 
@@ -185,8 +185,8 @@ public VRP_Intern_OnJailReleasedSaved(playerid, sessionToken, characterId)
 	PlayerJailMutationPending[playerid] = false;
 	if (!success) return 0;
 	PlayerPrisonTimeSec[playerid] = 0;
-	CallLocalFunction("VRP_OnPlayerReleasedFromJail", "d", playerid);
-	CallLocalFunction("VRP_OnPlayerJailMutationResult", "dddd", playerid, characterId, 0, 1);
+	VRP_OnPlayerReleasedFromJail(playerid);
+	VRP_OnPlayerJailMutationResult(playerid, characterId, 0, true);
 	return 1;
 }
 
@@ -208,8 +208,8 @@ public VRP_Intern_OnCriminalRecordSave(targetCharId, officerCharId, const offens
 {
 	new bool:success = (mysql_errno(VRP_GetDatabase()) == 0 && cache_affected_rows() > 0);
 	if (success)
-		CallLocalFunction("VRP_OnCriminalRecordAdded", "ddsdd", targetCharId, officerCharId, offense, fineAmount, jailSeconds);
-	CallLocalFunction("VRP_OnCriminalRecordAddResult", "dd", targetCharId, success);
+		VRP_OnCriminalRecordAdded(targetCharId, officerCharId, offense, fineAmount, jailSeconds);
+	VRP_OnCriminalRecordAddResult(targetCharId, success);
 	return success;
 }
 
@@ -233,11 +233,11 @@ public VRP_Internal_OnJailLoad(playerid, sessionToken, characterId)
 		|| cache_num_rows() == 0) return 0;
 	cache_get_value_name_int(0, "jail_time_sec", PlayerPrisonTimeSec[playerid]);
 	PlayerPrisonDataLoaded[playerid] = true;
-	CallLocalFunction("VRP_OnPlayerPoliceJailLoaded", "dd", playerid, characterId);
+	VRP_OnPlayerPoliceJailLoaded(playerid, characterId);
 
 	if (PlayerPrisonTimeSec[playerid] > 0)
 	{
-		CallLocalFunction("VRP_OnPlayerJailed", "ddds", playerid, INVALID_PLAYER_ID, PlayerPrisonTimeSec[playerid], "Pending Sentence");
+		VRP_OnPlayerJailed(playerid, INVALID_PLAYER_ID, PlayerPrisonTimeSec[playerid], "Pending Sentence");
 	}
 	return 1;
 }

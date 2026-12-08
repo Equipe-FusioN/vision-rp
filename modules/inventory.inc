@@ -240,7 +240,7 @@ public VRP_Intern_OnInvAsyncGiveSaved(playerid, sessionToken, characterId, slot,
 			PlayerInventory[playerid][slot][slotAmount] = oldAmount;
 			format(PlayerInventory[playerid][slot][slotMetadata], 128, "%s", oldMetadata);
 		}
-		CallLocalFunction("VRP_OnInventoryUpdated", "d", playerid);
+		VRP_OnInventoryUpdated(playerid);
 		VRP_Intern_ProcessPendingItems(playerid);
 	}
 	else if (success && VRP_IsCharacterLoaded(playerid)
@@ -256,7 +256,7 @@ public VRP_Intern_OnInvAsyncGiveSaved(playerid, sessionToken, characterId, slot,
 		mysql_tquery(VRP_GetDatabase(), query, "VRP_Intern_OnInvAsyncGiveRecon", "dddd",
 			playerid, VRP_GetPlayerSessionToken(playerid), characterId, slot);
 	}
-	CallLocalFunction("VRP_OnInvAsyncGiveResult", "ddddd", playerid, requestId, sessionToken, characterId, success);
+	VRP_OnInvAsyncGiveResult(playerid, requestId, sessionToken, characterId, success);
 	return success;
 }
 
@@ -289,7 +289,7 @@ public VRP_Intern_OnInvAsyncGiveRecon(playerid, sessionToken, characterId, slot)
 			format(PlayerInventory[playerid][slot][slotMetadata], 128, "%s", metadata);
 		}
 	}
-	CallLocalFunction("VRP_OnInventoryUpdated", "d", playerid);
+	VRP_OnInventoryUpdated(playerid);
 	VRP_Intern_ProcessPendingItems(playerid);
 	return 1;
 }
@@ -366,7 +366,7 @@ stock VRP_Intern_FinishExtItemTransf(playerid, slot, const itemName[], amount, c
 		}
 	}
 	InventoryMutationPending[playerid] = false;
-	if (success) CallLocalFunction("VRP_OnInventoryUpdated", "d", playerid);
+	if (success) VRP_OnInventoryUpdated(playerid);
 	return success;
 }
 
@@ -413,7 +413,7 @@ stock bool:VRP_UseInventorySlot(playerid, slot)
 	if (slot < 0 || slot >= VRP_DEFAULT_INV_SLOTS || !PlayerInventory[playerid][slot][slotUsed]) return false;
 
 	new itemId = PlayerInventory[playerid][slot][slotItemId];
-	CallLocalFunction("VRP_OnItemUsed", "ddss", playerid, slot, RegisteredItems[itemId][defName], PlayerInventory[playerid][slot][slotMetadata]);
+	VRP_OnItemUsed(playerid, slot, RegisteredItems[itemId][defName], PlayerInventory[playerid][slot][slotMetadata]);
 	return true;
 }
 
@@ -473,13 +473,13 @@ static stock VRP_Intern_ProcessPendingItems(playerid)
 		PendingInventoryItemCount[playerid]--;
 
 		if (VRP_GiveItem(playerid, itemName, amount, metadata)) return 1;
-		CallLocalFunction("VRP_OnInventoryPendingItemFail", "dsd", playerid, itemName, amount);
+		VRP_OnInventoryPendingItemFail(playerid, itemName, amount);
 	}
 	if (InventoryLoadCallbackPending[playerid])
 	{
 		InventoryLoadCallbackPending[playerid] = false;
-		CallLocalFunction("VRP_OnInventoryLoaded", "dd", playerid, VRP_GetCharacterID(playerid));
-		CallLocalFunction("VRP_OnInventoryUpdated", "d", playerid);
+		VRP_OnInventoryLoaded(playerid, VRP_GetCharacterID(playerid));
+		VRP_OnInventoryUpdated(playerid);
 	}
 	return 1;
 }
@@ -499,8 +499,8 @@ public VRP_Internal_OnInvSlotSaved(playerid, sessionToken, characterId, slot, bo
 			PlayerInventory[playerid][slot][slotAmount] = oldAmount;
 			format(PlayerInventory[playerid][slot][slotMetadata], 128, "%s", oldMetadata);
 		}
-		CallLocalFunction("VRP_OnInventoryUpdated", "d", playerid);
-		CallLocalFunction("VRP_OnInventoryMutationResult", "dddd", playerid, characterId, slot, success);
+		VRP_OnInventoryUpdated(playerid);
+		VRP_OnInventoryMutationResult(playerid, characterId, slot, success);
 		VRP_Intern_ProcessPendingItems(playerid);
 	}
 	else if (VRP_IsCharacterLoaded(playerid) && VRP_GetCharacterID(playerid) == characterId
@@ -568,8 +568,8 @@ public VRP_Internal_OnInvLoaded(playerid, sessionToken, characterId)
 	}
 	else
 	{
-		CallLocalFunction("VRP_OnInventoryLoaded", "dd", playerid, characterId);
-		CallLocalFunction("VRP_OnInventoryUpdated", "d", playerid);
+		VRP_OnInventoryLoaded(playerid, characterId);
+		VRP_OnInventoryUpdated(playerid);
 	}
 	return 1;
 }

@@ -57,8 +57,8 @@ stock VRP_SetHunger(playerid, Float:value)
 {
 	if (!VRP_IsCharacterLoaded(playerid) || !StatusDataLoaded[playerid]) return 0;
 	StatusData[playerid][statHunger] = VRP_Internal_FloatClamp(value, 0.0, 100.0);
-	CallLocalFunction("VRP_OnStatusUpdated", "dfff", playerid, StatusData[playerid][statHunger], StatusData[playerid][statThirst], StatusData[playerid][statStress]);
-	if (StatusData[playerid][statHunger] <= 0.0) CallLocalFunction("VRP_OnStatusCritical", "ds", playerid, "hunger");
+	VRP_OnStatusUpdated(playerid, StatusData[playerid][statHunger], StatusData[playerid][statThirst], StatusData[playerid][statStress]);
+	if (StatusData[playerid][statHunger] <= 0.0) VRP_OnStatusCritical(playerid, "hunger");
 	return 1;
 }
 
@@ -66,8 +66,8 @@ stock VRP_SetThirst(playerid, Float:value)
 {
 	if (!VRP_IsCharacterLoaded(playerid) || !StatusDataLoaded[playerid]) return 0;
 	StatusData[playerid][statThirst] = VRP_Internal_FloatClamp(value, 0.0, 100.0);
-	CallLocalFunction("VRP_OnStatusUpdated", "dfff", playerid, StatusData[playerid][statHunger], StatusData[playerid][statThirst], StatusData[playerid][statStress]);
-	if (StatusData[playerid][statThirst] <= 0.0) CallLocalFunction("VRP_OnStatusCritical", "ds", playerid, "thirst");
+	VRP_OnStatusUpdated(playerid, StatusData[playerid][statHunger], StatusData[playerid][statThirst], StatusData[playerid][statStress]);
+	if (StatusData[playerid][statThirst] <= 0.0) VRP_OnStatusCritical(playerid, "thirst");
 	return 1;
 }
 
@@ -75,8 +75,8 @@ stock VRP_SetStress(playerid, Float:value)
 {
 	if (!VRP_IsCharacterLoaded(playerid) || !StatusDataLoaded[playerid]) return 0;
 	StatusData[playerid][statStress] = VRP_Internal_FloatClamp(value, 0.0, 100.0);
-	CallLocalFunction("VRP_OnStatusUpdated", "dfff", playerid, StatusData[playerid][statHunger], StatusData[playerid][statThirst], StatusData[playerid][statStress]);
-	if (StatusData[playerid][statStress] >= 100.0) CallLocalFunction("VRP_OnStatusCritical", "ds", playerid, "stress");
+	VRP_OnStatusUpdated(playerid, StatusData[playerid][statHunger], StatusData[playerid][statThirst], StatusData[playerid][statStress]);
+	if (StatusData[playerid][statStress] >= 100.0) VRP_OnStatusCritical(playerid, "stress");
 	return 1;
 }
 
@@ -113,9 +113,9 @@ public VRP_Internal_OnStatusLoaded(playerid, sessionToken, characterId)
 	cache_get_value_name_float(0, "thirst", StatusData[playerid][statThirst]);
 	cache_get_value_name_float(0, "stress", StatusData[playerid][statStress]);
 	StatusDataLoaded[playerid] = true;
-	CallLocalFunction("VRP_OnStatusLoaded", "dd", playerid, characterId);
+	VRP_OnStatusLoaded(playerid, characterId);
 
-	CallLocalFunction("VRP_OnStatusUpdated", "dfff", playerid, StatusData[playerid][statHunger], StatusData[playerid][statThirst], StatusData[playerid][statStress]);
+	VRP_OnStatusUpdated(playerid, StatusData[playerid][statHunger], StatusData[playerid][statThirst], StatusData[playerid][statStress]);
 	return 1;
 }
 
@@ -140,7 +140,7 @@ public VRP_Internal_OnStatusSaved(playerid, sessionToken, characterId)
 	if (VRP_IsPlayerSessionValid(playerid, sessionToken)
 		&& VRP_IsCharacterLoaded(playerid) && VRP_GetCharacterID(playerid) == characterId)
 	{
-		CallLocalFunction("VRP_OnStatusSaved", "ddd", playerid, characterId, success);
+		VRP_OnStatusSaved(playerid, characterId, success);
 	}
 	return success;
 }

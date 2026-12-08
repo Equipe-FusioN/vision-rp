@@ -113,7 +113,7 @@ public VRP_Internal_OnGarageFetch(playerid, garageId, sessionToken, characterId)
 	if (!VRP_IsPlayerSessionValid(playerid, sessionToken)
 		|| !VRP_IsCharacterLoaded(playerid)
 		|| VRP_GetCharacterID(playerid) != characterId) return 0;
-	CallLocalFunction("VRP_OnGarageVehiclesFetched", "ddd", playerid, garageId, cache_num_rows());
+	VRP_OnGarageVehiclesFetched(playerid, garageId, cache_num_rows());
 	return 1;
 }
 
@@ -148,8 +148,8 @@ public VRP_Intern_OnVehImpoundUpdate(vehDbId, officerCharId, fineAmount, const r
 {
 	new bool:success = (cache_affected_rows() > 0);
 	if (success)
-		CallLocalFunction("VRP_OnVehicleImpounded", "ddds", vehDbId, officerCharId, fineAmount, reason);
-	CallLocalFunction("VRP_OnVehicleImpoundResult", "dd", vehDbId, success);
+		VRP_OnVehicleImpounded(vehDbId, officerCharId, fineAmount, reason);
+	VRP_OnVehicleImpoundResult(vehDbId, success);
 	return success;
 }
 
@@ -180,7 +180,7 @@ public VRP_Internal_OnVehicleReleased(playerid, vehDbId, sessionToken, character
 	if (cache_affected_rows() <= 0)
 	{
 		if (VRP_IsPlayerSessionValid(playerid, sessionToken))
-			CallLocalFunction("VRP_OnVehicleReleaseResult", "ddd", playerid, vehDbId, 0);
+			VRP_OnVehicleReleaseResult(playerid, vehDbId, false);
 		return 0;
 	}
 
@@ -201,8 +201,8 @@ public VRP_Internal_OnVehicleReleased(playerid, vehDbId, sessionToken, character
 	{
 		new oldBank = VRP_GetBank(playerid);
 		VRP_ApplyBankBalanceUpdateFrom(playerid, oldBank - fineAmount, oldBank, "Vehicle Impound Release");
-		CallLocalFunction("VRP_OnVehReleasedFromImpound", "ddd", playerid, vehDbId, fineAmount);
-		CallLocalFunction("VRP_OnVehicleReleaseResult", "ddd", playerid, vehDbId, 1);
+		VRP_OnVehReleasedFromImpound(playerid, vehDbId, fineAmount);
+		VRP_OnVehicleReleaseResult(playerid, vehDbId, true);
 	}
 	return 1;
 }

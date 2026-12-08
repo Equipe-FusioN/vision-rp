@@ -55,7 +55,7 @@ stock VRP_DropInventorySlot(playerid, slot, amount = 1)
 
 	Iter_Add(VRP_DropsIter, dropId);
 
-	CallLocalFunction("VRP_OnItemDroppedOnGround", "ddsdsfffdd", dropId, playerid, itemName, amount, meta, x, y, z, vw, interior);
+	VRP_OnItemDroppedOnGround(dropId, playerid, itemName, amount, meta, x, y, z, vw, interior);
 	return dropId;
 }
 
@@ -103,7 +103,7 @@ stock bool:VRP_PickupGroundDrop(playerid, dropId)
 
 	Iter_Remove(VRP_DropsIter, dropId);
 
-	CallLocalFunction("VRP_OnGroundDropPickedUp", "ddsds", dropId, playerid, itemName, amount, meta);
-	CallLocalFunction("VRP_OnGroundDropRemoved", "d", dropId);
+	VRP_OnGroundDropPickedUp(dropId, playerid, itemName, amount, meta);
+	VRP_OnGroundDropRemoved(dropId);
 	return true;
 }
