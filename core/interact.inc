@@ -87,7 +87,7 @@ hook OnPlayerKeyStateChange(playerid, newkeys, oldkeys)
 		new pointId = VRP_GetPlayerNearestInteract(playerid);
 		if (pointId != -1)
 		{
-			CallLocalFunction("VRP_OnPlayerInteract", "ddsd", playerid, pointId, InteractPoints[pointId][intTag], InteractPoints[pointId][intExtraId]);
+			VRP_OnPlayerInteract(playerid, pointId, InteractPoints[pointId][intTag], InteractPoints[pointId][intExtraId]);
 		}
 	}
 	return 1;
