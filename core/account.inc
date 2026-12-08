@@ -112,7 +112,7 @@ public VRP_Internal_OnAccountCheck(playerid, sessionToken)
 	if (!VRP_IsPlayerSessionValid(playerid, sessionToken)) return 0;
 
 	new bool:exists = (cache_num_rows() > 0);
-	CallLocalFunction("VRP_OnAccountChecked", "db", playerid, exists);
+	VRP_OnAccountChecked(playerid, exists);
 	return 1;
 }
 
@@ -164,7 +164,7 @@ public VRP_Internal_OnAccountInsert(playerid, sessionToken)
 
 	if (accountId <= 0)
 	{
-		CallLocalFunction("VRP_OnAccountRegistrationFailed", "d", playerid);
+		VRP_OnAccountRegistrationFailed(playerid);
 		return 1;
 	}
 
@@ -173,8 +173,8 @@ public VRP_Internal_OnAccountInsert(playerid, sessionToken)
 	AccountData[playerid][accVipLevel] = 0;
 	AccountData[playerid][accLogged] = true;
 
-	CallLocalFunction("VRP_OnAccountRegistered", "dd", playerid, accountId);
-	CallLocalFunction("VRP_OnAccountLogged", "dd", playerid, accountId);
+	VRP_OnAccountRegistered(playerid, accountId);
+	VRP_OnAccountLogged(playerid, accountId);
 	return 1;
 }
 
@@ -205,7 +205,7 @@ public VRP_Internal_OnAccountFetch(playerid, const username[], const password[],
 	if (cache_num_rows() == 0)
 	{
 		AccountData[playerid][accPending] = false;
-		CallLocalFunction("VRP_OnAccountLoginFailed", "dd", playerid, 3);
+		VRP_OnAccountLoginFailed(playerid, 3);
 		return 1;
 	}
 
@@ -217,7 +217,7 @@ public VRP_Internal_OnAccountFetch(playerid, const username[], const password[],
 	if (isBanned && (banExpiresAt == 0 || banExpiresAt > gettime()))
 	{
 		AccountData[playerid][accPending] = false;
-		CallLocalFunction("VRP_OnAccountLoginFailed", "dd", playerid, 2);
+		VRP_OnAccountLoginFailed(playerid, 2);
 		return 1;
 	}
 
@@ -258,7 +258,7 @@ public VRP_Internal_OnPasswordVerified(playerid, bool:success, sessionToken)
 		AccountData[playerid][accPendingID] = 0;
 		AccountData[playerid][accPendingAdminLevel] = 0;
 		AccountData[playerid][accPendingVipLevel] = 0;
-		CallLocalFunction("VRP_OnAccountLoginFailed", "dd", playerid, 1);
+		VRP_OnAccountLoginFailed(playerid, 1);
 		return 1;
 	}
 
@@ -267,7 +267,7 @@ public VRP_Internal_OnPasswordVerified(playerid, bool:success, sessionToken)
 		AccountData[playerid][accPendingID] = 0;
 		AccountData[playerid][accPendingAdminLevel] = 0;
 		AccountData[playerid][accPendingVipLevel] = 0;
-		CallLocalFunction("VRP_OnAccountLoginFailed", "dd", playerid, 4);
+		VRP_OnAccountLoginFailed(playerid, 4);
 		return 1;
 	}
 
@@ -280,7 +280,7 @@ public VRP_Internal_OnPasswordVerified(playerid, bool:success, sessionToken)
 	AccountData[playerid][accLogged] = true;
 
 	Group_SetPlayer(g_AdminGroup, playerid, (AccountData[playerid][accAdminLevel] > 0));
-	CallLocalFunction("VRP_OnAccountLogged", "dd", playerid, AccountData[playerid][accID]);
+	VRP_OnAccountLogged(playerid, AccountData[playerid][accID]);
 	return 1;
 }
 
