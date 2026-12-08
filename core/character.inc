@@ -105,11 +105,11 @@ public VRP_Internal_OnCharCreate(playerid, sessionToken, accountId)
 	new characterId = cache_insert_id();
 	if (characterId <= 0)
 	{
-		CallLocalFunction("VRP_OnCharacterCreationFailed", "d", playerid);
+		VRP_OnCharacterCreationFailed(playerid);
 		return 1;
 	}
 
-	CallLocalFunction("VRP_OnCharacterCreated", "dd", playerid, characterId);
+	VRP_OnCharacterCreated(playerid, characterId);
 	return 1;
 }
 
@@ -145,7 +145,7 @@ public VRP_Internal_OnCharLoad(playerid, sessionToken, accountId)
 	if (cache_num_rows() == 0)
 	{
 		CharacterData[playerid][charPending] = false;
-		CallLocalFunction("VRP_OnCharacterNotFound", "d", playerid);
+		VRP_OnCharacterNotFound(playerid);
 		return 1;
 	}
 
@@ -169,7 +169,7 @@ public VRP_Internal_OnCharLoad(playerid, sessionToken, accountId)
 		CharacterData[playerid][charID] = 0;
 		CharacterData[playerid][charPending] = false;
 		CharacterData[playerid][charLoaded] = false;
-		CallLocalFunction("VRP_OnCharacterLoadFailed", "d", playerid);
+		VRP_OnCharacterLoadFailed(playerid);
 		return 1;
 	}
 
@@ -180,7 +180,7 @@ public VRP_Internal_OnCharLoad(playerid, sessionToken, accountId)
 
 	SetPlayerSkin(playerid, CharacterData[playerid][charSkin]);
 
-	CallLocalFunction("VRP_OnCharacterLoaded", "dd", playerid, CharacterData[playerid][charID]);
+	VRP_OnCharacterLoaded(playerid, CharacterData[playerid][charID]);
 	return 1;
 }
 
@@ -214,7 +214,7 @@ stock VRP_SaveCharacter(playerid)
 	CharacterData[playerid][charPending] = true;
 	mysql_tquery(VRP_GetDatabase(), query, "VRP_Internal_OnCharacterSaved", "ddd",
 		playerid, CharacterData[playerid][charSessionToken], CharacterData[playerid][charID]);
-	CallLocalFunction("VRP_OnCharSaveQueue", "dd", playerid, CharacterData[playerid][charID]);
+	VRP_OnCharSaveQueue(playerid, CharacterData[playerid][charID]);
 	return 1;
 }
 
@@ -226,8 +226,8 @@ public VRP_Internal_OnCharacterSaved(playerid, sessionToken, characterId)
 		&& VRP_IsCharacterLoaded(playerid) && VRP_GetCharacterID(playerid) == characterId)
 	{
 		CharacterData[playerid][charPending] = false;
-		if (success) CallLocalFunction("VRP_OnCharacterSaved", "dd", playerid, characterId);
-		CallLocalFunction("VRP_OnCharacterSaveResult", "ddd", playerid, characterId, success);
+		if (success) VRP_OnCharacterSaved(playerid, characterId);
+		VRP_OnCharacterSaveResult(playerid, characterId, success);
 	}
 	return success;
 }
