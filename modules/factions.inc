@@ -125,8 +125,8 @@ public VRP_Intern_OnPlayerGroupChange(playerid, sessionToken, characterId, oldFa
 			if (oldFaction > 0 && FactionData[oldFaction][facExists])
 				Group_SetPlayer(FactionData[oldFaction][facGroup], playerid, true);
 		}
-		else CallLocalFunction("VRP_OnPlayerFactionChanged", "ddd", playerid, newFaction, newRank);
-		CallLocalFunction("VRP_OnPlayerFactionChangeResult", "dddd", playerid, newFaction, newRank, success);
+		else VRP_OnPlayerFactionChanged(playerid, newFaction, newRank);
+		VRP_OnPlayerFactionChangeResult(playerid, newFaction, newRank, success);
 	}
 	return success;
 }
@@ -135,7 +135,7 @@ stock VRP_SetPlayerDuty(playerid, bool:onDuty)
 {
 	if (!VRP_IsPlayerFactionLoaded(playerid) || PlayerFactionMutationPending[playerid] || PlayerFaction[playerid] <= 0) return 0;
 	PlayerOnDuty[playerid] = onDuty;
-	CallLocalFunction("VRP_OnPlayerDutyChanged", "db", playerid, onDuty);
+	VRP_OnPlayerDutyChanged(playerid, onDuty);
 	return 1;
 }
 
@@ -153,7 +153,7 @@ ptask VRP_PaycheckTask[VRP_PAYCHECK_INTERVAL](playerid)
 		if (salary > 0)
 		{
 			VRP_GiveBank(playerid, salary, "Faction Paycheck");
-			CallLocalFunction("VRP_OnPlayerPaycheckReceived", "dd", playerid, salary);
+			VRP_OnPlayerPaycheckReceived(playerid, salary);
 		}
 	}
 }
@@ -194,7 +194,7 @@ public VRP_Internal_OnFacLoaded(playerid, sessionToken, characterId)
 	{
 		Group_SetPlayer(FactionData[facId][facGroup], playerid, true);
 	}
-	CallLocalFunction("VRP_OnPlayerFactionLoaded", "dd", playerid, characterId);
+	VRP_OnPlayerFactionLoaded(playerid, characterId);
 	return 1;
 }
 
