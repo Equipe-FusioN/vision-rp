@@ -52,7 +52,7 @@ stock bool:VRP_ApplyBankBalanceUpdateFrom(playerid, newBank, oldBank, const reas
 	if (!VRP_IsEconomyLoaded(playerid) || newBank < 0) return false;
 
 	EconomyData[playerid][ecoBank] = newBank;
-	CallLocalFunction("VRP_OnBankChanged", "ddds", playerid, newBank, oldBank, reason);
+	VRP_OnBankChanged(playerid, newBank, oldBank, reason);
 	return true;
 }
 
@@ -70,7 +70,7 @@ stock bool:VRP_ApplyCashBalanceUpdate(playerid, newCash, const reason[])
 	EconomyData[playerid][ecoCash] = newCash;
 	ResetPlayerMoney(playerid);
 	GivePlayerMoney(playerid, newCash);
-	CallLocalFunction("VRP_OnMoneyChanged", "ddds", playerid, newCash, oldCash, reason);
+	VRP_OnMoneyChanged(playerid, newCash, oldCash, reason);
 	return true;
 }
 
@@ -92,7 +92,7 @@ stock bool:VRP_GiveCash(playerid, amount, const reason[] = "System")
 	);
 	mysql_tquery(VRP_GetDatabase(), query, "VRP_Intern_OnCashMutationUpdate", "ddddds",
 		playerid, VRP_GetPlayerSessionToken(playerid), VRP_GetCharacterID(playerid), amount, 1, reason);
-	CallLocalFunction("VRP_OnMoneyChanged", "ddds", playerid, EconomyData[playerid][ecoCash], old, reason);
+	VRP_OnMoneyChanged(playerid, EconomyData[playerid][ecoCash], old, reason);
 	return true;
 }
 
@@ -112,7 +112,7 @@ stock bool:VRP_TakeCash(playerid, amount, const reason[] = "System")
 	);
 	mysql_tquery(VRP_GetDatabase(), query, "VRP_Intern_OnCashMutationUpdate", "ddddds",
 		playerid, VRP_GetPlayerSessionToken(playerid), VRP_GetCharacterID(playerid), amount, 0, reason);
-	CallLocalFunction("VRP_OnMoneyChanged", "ddds", playerid, EconomyData[playerid][ecoCash], old, reason);
+	VRP_OnMoneyChanged(playerid, EconomyData[playerid][ecoCash], old, reason);
 	return true;
 }
 
@@ -269,7 +269,7 @@ public VRP_Intern_OnBankTransferUpdate(fromPlayer, toPlayer, fromCharacterId, to
 				EconomyData[toPlayer][ecoBank], "Transfer Failed");
 		}
 		if (VRP_IsPlayerSessionValid(fromPlayer, fromToken))
-			CallLocalFunction("VRP_OnBankTransferResult", "dddd", fromPlayer, toPlayer, amount, 0);
+			VRP_OnBankTransferResult(fromPlayer, toPlayer, amount, 0);
 		return 0;
 	}
 
@@ -319,7 +319,7 @@ public VRP_Intern_OnBankTransferFetch(fromPlayer, toPlayer, fromCharacterId, toC
 		}
 	}
 	if (VRP_IsPlayerSessionValid(fromPlayer, fromToken))
-		CallLocalFunction("VRP_OnBankTransferResult", "dddd", fromPlayer, toPlayer, amount, 1);
+		VRP_OnBankTransferResult(fromPlayer, toPlayer, amount, 1);
 	return 1;
 }
 
@@ -343,7 +343,7 @@ stock bool:VRP_GiveDirtyMoney(playerid, amount, const reason[] = "Illegal Activi
 		amount, VRP_GetCharacterID(playerid), 2147483647 - amount);
 	mysql_tquery(VRP_GetDatabase(), query, "VRP_Intern_OnDirtMoneyMutateUpd", "ddddds",
 		playerid, VRP_GetPlayerSessionToken(playerid), VRP_GetCharacterID(playerid), amount, 1, reason);
-	CallLocalFunction("VRP_OnDirtyMoneyChanged", "ddds", playerid, EconomyData[playerid][ecoDirtyMoney], old, reason);
+	VRP_OnDirtyMoneyChanged(playerid, EconomyData[playerid][ecoDirtyMoney], old, reason);
 	return true;
 }
 
@@ -359,7 +359,7 @@ stock bool:VRP_TakeDirtyMoney(playerid, amount, const reason[] = "System")
 		amount, VRP_GetCharacterID(playerid), amount);
 	mysql_tquery(VRP_GetDatabase(), query, "VRP_Intern_OnDirtMoneyMutateUpd", "ddddds",
 		playerid, VRP_GetPlayerSessionToken(playerid), VRP_GetCharacterID(playerid), amount, 0, reason);
-	CallLocalFunction("VRP_OnDirtyMoneyChanged", "ddds", playerid, EconomyData[playerid][ecoDirtyMoney], old, reason);
+	VRP_OnDirtyMoneyChanged(playerid, EconomyData[playerid][ecoDirtyMoney], old, reason);
 	return true;
 }
 
@@ -375,7 +375,7 @@ public VRP_Intern_OnDirtMoneyMutateUpd(playerid, sessionToken, characterId, amou
 	new restoredDirty = isCredit ? (currentDirty - amount) : (currentDirty + amount);
 	if (restoredDirty < 0 || restoredDirty > 2147483647) return 0;
 	EconomyData[playerid][ecoDirtyMoney] = restoredDirty;
-	CallLocalFunction("VRP_OnDirtyMoneyChanged", "ddds", playerid, restoredDirty, currentDirty, "Dirty Money Operation Failed");
+	VRP_OnDirtyMoneyChanged(playerid, restoredDirty, currentDirty, "Dirty Money Operation Failed");
 	return 0;
 }
 
@@ -445,8 +445,7 @@ public VRP_Internal_OnMoneyLaundered(playerid, sessionToken, characterId, dirtyA
 	{
 		new currentDirty = EconomyData[playerid][ecoDirtyMoney];
 		EconomyData[playerid][ecoDirtyMoney] += dirtyAmount;
-		CallLocalFunction("VRP_OnDirtyMoneyChanged", "ddds", playerid,
-			EconomyData[playerid][ecoDirtyMoney], currentDirty, "Money Laundering Failed");
+		VRP_OnDirtyMoneyChanged(playerid, EconomyData[playerid][ecoDirtyMoney], currentDirty, "Money Laundering Failed");
 		if (toBank)
 		{
 			new currentBank = EconomyData[playerid][ecoBank];
@@ -467,18 +466,17 @@ public VRP_Internal_OnMoneyLaundered(playerid, sessionToken, characterId, dirtyA
 	{
 		if (success)
 		{
-			CallLocalFunction("VRP_OnDirtyMoneyChanged", "ddds", playerid,
-				EconomyData[playerid][ecoDirtyMoney], oldDirty, "Money Laundering");
+			VRP_OnDirtyMoneyChanged(playerid, EconomyData[playerid][ecoDirtyMoney], oldDirty, "Money Laundering");
 			if (cleanReceived > 0)
 			{
 				if (toBank)
-					CallLocalFunction("VRP_OnBankChanged", "ddds", playerid, EconomyData[playerid][ecoBank], oldBank, "Laundered Funds");
+					VRP_OnBankChanged(playerid, EconomyData[playerid][ecoBank], oldBank, "Laundered Funds");
 				else
-					CallLocalFunction("VRP_OnMoneyChanged", "ddds", playerid, EconomyData[playerid][ecoCash], oldCash, "Laundered Funds");
+					VRP_OnMoneyChanged(playerid, EconomyData[playerid][ecoCash], oldCash, "Laundered Funds");
 			}
-			CallLocalFunction("VRP_OnMoneyLaundered", "dddd", playerid, dirtyAmount, cleanReceived, feeAmount);
+			VRP_OnMoneyLaundered(playerid, dirtyAmount, cleanReceived, feeAmount);
 		}
-		CallLocalFunction("VRP_OnMoneyLaunderingResult", "ddddd", playerid, dirtyAmount, cleanReceived, feeAmount, success);
+		VRP_OnMoneyLaunderingResult(playerid, dirtyAmount, cleanReceived, feeAmount, success);
 	}
 	return success;
 }
@@ -520,7 +518,7 @@ forward VRP_Internal_OnStatementFetch(playerid, sessionToken);
 public VRP_Internal_OnStatementFetch(playerid, sessionToken)
 {
 	if (!VRP_IsPlayerSessionValid(playerid, sessionToken) || !VRP_IsEconomyLoaded(playerid)) return 0;
-	CallLocalFunction("VRP_OnBankStatementFetched", "dd", playerid, cache_num_rows());
+	VRP_OnBankStatementFetched(playerid, cache_num_rows());
 	return 1;
 }
 
@@ -555,11 +553,11 @@ public VRP_Internal_OnInvoiceInsert(targetCharId, amount, const title[])
 	new invoiceId = cache_insert_id();
 	if (invoiceId <= 0)
 	{
-		CallLocalFunction("VRP_OnInvoiceCreationResult", "ddd", targetCharId, 0, 0);
+		VRP_OnInvoiceCreationResult(targetCharId, 0, 0);
 		return 0;
 	}
-	CallLocalFunction("VRP_OnInvoiceCreated", "ddds", targetCharId, invoiceId, amount, title);
-	CallLocalFunction("VRP_OnInvoiceCreationResult", "ddd", targetCharId, invoiceId, 1);
+	VRP_OnInvoiceCreated(targetCharId, invoiceId, amount, title);
+	VRP_OnInvoiceCreationResult(targetCharId, invoiceId, 1);
 	return 1;
 }
 
@@ -607,7 +605,7 @@ public VRP_Intern_OnInvoicePayFetch(playerid, invoiceId, sessionToken, character
 	if (cache_num_rows() == 0)
 	{
 		if (VRP_IsPlayerSessionValid(playerid, sessionToken))
-			CallLocalFunction("VRP_OnInvoicePaymentResult", "ddd", playerid, invoiceId, 0);
+			VRP_OnInvoicePaymentResult(playerid, invoiceId, 0);
 		return 0;
 	}
 
@@ -624,9 +622,9 @@ public VRP_Intern_OnInvoicePayFetch(playerid, invoiceId, sessionToken, character
 
 	new oldBank = EconomyData[playerid][ecoBank];
 	EconomyData[playerid][ecoBank] = newBank;
-	CallLocalFunction("VRP_OnBankChanged", "ddds", playerid, newBank, oldBank, "Invoice Payment");
-	CallLocalFunction("VRP_OnInvoicePaid", "ddd", playerid, invoiceId, amount);
-	CallLocalFunction("VRP_OnInvoicePaymentResult", "ddd", playerid, invoiceId, 1);
+	VRP_OnBankChanged(playerid, newBank, oldBank, "Invoice Payment");
+	VRP_OnInvoicePaid(playerid, invoiceId, amount);
+	VRP_OnInvoicePaymentResult(playerid, invoiceId, 1);
 	return 1;
 }
 
@@ -659,7 +657,7 @@ public VRP_Internal_OnEcoLoaded(playerid, sessionToken, characterId)
 
 	ResetPlayerMoney(playerid);
 	GivePlayerMoney(playerid, EconomyData[playerid][ecoCash]);
-	CallLocalFunction("VRP_OnEconomyLoaded", "dd", playerid, characterId);
+	VRP_OnEconomyLoaded(playerid, characterId);
 	return 1;
 }
 
