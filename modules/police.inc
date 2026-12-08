@@ -186,7 +186,7 @@ public VRP_Intern_OnJailReleasedSaved(playerid, sessionToken, characterId)
 	if (!success) return 0;
 	PlayerPrisonTimeSec[playerid] = 0;
 	VRP_OnPlayerReleasedFromJail(playerid);
-	VRP_OnPlayerJailMutationResult(playerid, characterId, 0, 1);
+	VRP_OnPlayerJailMutationResult(playerid, characterId, 0, true);
 	return 1;
 }
 
