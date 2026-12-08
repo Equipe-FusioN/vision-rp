@@ -21,7 +21,7 @@ stock VRP_Notify(playerid, const type[], durationMs = 4000, const fmat[], va_arg
 	new text[256];
 	va_format(text, sizeof(text), fmat, va_start<4>);
 
-	if (!CallLocalFunction("VRP_OnPlayerNotify", "dssd", playerid, type, text, durationMs))
+	if (!VRP_OnPlayerNotify(playerid, type, text, durationMs))
 	{
 		// Fallback limpo caso o gamemode n�o tenha UI customizada de notifica��o
 		new color = 0xFFFFFFFF;
