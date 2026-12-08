@@ -269,7 +269,7 @@ public VRP_Intern_OnBankTransferUpdate(fromPlayer, toPlayer, fromCharacterId, to
 				EconomyData[toPlayer][ecoBank], "Transfer Failed");
 		}
 		if (VRP_IsPlayerSessionValid(fromPlayer, fromToken))
-			VRP_OnBankTransferResult(fromPlayer, toPlayer, amount, 0);
+			VRP_OnBankTransferResult(fromPlayer, toPlayer, amount, false);
 		return 0;
 	}
 
@@ -319,7 +319,7 @@ public VRP_Intern_OnBankTransferFetch(fromPlayer, toPlayer, fromCharacterId, toC
 		}
 	}
 	if (VRP_IsPlayerSessionValid(fromPlayer, fromToken))
-		VRP_OnBankTransferResult(fromPlayer, toPlayer, amount, 1);
+		VRP_OnBankTransferResult(fromPlayer, toPlayer, amount, true);
 	return 1;
 }
 
@@ -553,11 +553,11 @@ public VRP_Internal_OnInvoiceInsert(targetCharId, amount, const title[])
 	new invoiceId = cache_insert_id();
 	if (invoiceId <= 0)
 	{
-		VRP_OnInvoiceCreationResult(targetCharId, 0, 0);
+		VRP_OnInvoiceCreationResult(targetCharId, 0, false);
 		return 0;
 	}
 	VRP_OnInvoiceCreated(targetCharId, invoiceId, amount, title);
-	VRP_OnInvoiceCreationResult(targetCharId, invoiceId, 1);
+	VRP_OnInvoiceCreationResult(targetCharId, invoiceId, true);
 	return 1;
 }
 
@@ -605,7 +605,7 @@ public VRP_Intern_OnInvoicePayFetch(playerid, invoiceId, sessionToken, character
 	if (cache_num_rows() == 0)
 	{
 		if (VRP_IsPlayerSessionValid(playerid, sessionToken))
-			VRP_OnInvoicePaymentResult(playerid, invoiceId, 0);
+			VRP_OnInvoicePaymentResult(playerid, invoiceId, false);
 		return 0;
 	}
 
@@ -624,7 +624,7 @@ public VRP_Intern_OnInvoicePayFetch(playerid, invoiceId, sessionToken, character
 	EconomyData[playerid][ecoBank] = newBank;
 	VRP_OnBankChanged(playerid, newBank, oldBank, "Invoice Payment");
 	VRP_OnInvoicePaid(playerid, invoiceId, amount);
-	VRP_OnInvoicePaymentResult(playerid, invoiceId, 1);
+	VRP_OnInvoicePaymentResult(playerid, invoiceId, true);
 	return 1;
 }
 
