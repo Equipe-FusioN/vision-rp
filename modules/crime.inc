@@ -54,9 +54,7 @@ stock bool:VRP_StartRobbery(playerid, robberyId, durationMs = 30000)
 		playerid, robberyId, VRP_GetPlayerSessionToken(playerid)
 	);
 
-	CallLocalFunction("VRP_OnRobberyStarted", "ddsfff", playerid, robberyId, RobberyPoints[robberyId][robName],
-		RobberyPoints[robberyId][robX], RobberyPoints[robberyId][robY], RobberyPoints[robberyId][robZ]
-	);
+	VRP_OnRobberyStarted(playerid, robberyId, RobberyPoints[robberyId][robName], RobberyPoints[robberyId][robX], RobberyPoints[robberyId][robY], RobberyPoints[robberyId][robZ]);
 	return true;
 }
 
@@ -69,7 +67,7 @@ public VRP_Internal_FinishRobbery(playerid, robberyId, sessionToken)
 	if (VRP_IsPlayerSessionValid(playerid, sessionToken)
 		&& VRP_IsCharacterLoaded(playerid))
 	{
-		CallLocalFunction("VRP_OnRobberyCompleted", "dds", playerid, robberyId, RobberyPoints[robberyId][robName]);
+		VRP_OnRobberyCompleted(playerid, robberyId, RobberyPoints[robberyId][robName]);
 	}
 	return 1;
 }
@@ -104,6 +102,6 @@ public VRP_Internal_FinishChop(playerid, gameVehId, model, sessionToken, charact
 		DestroyVehicle(gameVehId);
 	}
 
-	CallLocalFunction("VRP_OnVehicleChopCompleted", "ddd", playerid, gameVehId, model);
+	VRP_OnVehicleChopCompleted(playerid, gameVehId, model);
 	return 1;
 }
