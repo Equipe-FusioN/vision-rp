@@ -180,7 +180,7 @@ public VRP_Internal_OnVehicleReleased(playerid, vehDbId, sessionToken, character
 	if (cache_affected_rows() <= 0)
 	{
 		if (VRP_IsPlayerSessionValid(playerid, sessionToken))
-			VRP_OnVehicleReleaseResult(playerid, vehDbId, 0);
+			VRP_OnVehicleReleaseResult(playerid, vehDbId, false);
 		return 0;
 	}
 
@@ -202,7 +202,7 @@ public VRP_Internal_OnVehicleReleased(playerid, vehDbId, sessionToken, character
 		new oldBank = VRP_GetBank(playerid);
 		VRP_ApplyBankBalanceUpdateFrom(playerid, oldBank - fineAmount, oldBank, "Vehicle Impound Release");
 		VRP_OnVehReleasedFromImpound(playerid, vehDbId, fineAmount);
-		VRP_OnVehicleReleaseResult(playerid, vehDbId, 1);
+		VRP_OnVehicleReleaseResult(playerid, vehDbId, true);
 	}
 	return 1;
 }
